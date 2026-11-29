@@ -138,7 +138,14 @@ private fun CameraPermissionPrompt(
             textAlign = TextAlign.Center,
         )
         Spacer(Modifier.height(22.dp))
-        Button(onClick = onRequest, shape = RoundedCornerShape(14.dp)) {
+        Button(
+            onClick = onRequest,
+            shape = CircleShape,
+            colors = androidx.compose.material3.ButtonDefaults.buttonColors(
+                containerColor = Color.White,
+                contentColor = Color.Black,
+            ),
+        ) {
             Text("Allow camera")
         }
         TextButton(onClick = onDismiss) {

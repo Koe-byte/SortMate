@@ -72,6 +72,8 @@ class BillsViewModel(
         viewModelScope.launch { billRepository.setSettled(bill, settled) }
     }
 
+    suspend fun openReceipt(bill: BillEntity) = billRepository.openReceipt(bill)
+
     fun delete(bill: BillEntity) {
         viewModelScope.launch { billRepository.deleteBill(bill) }
     }

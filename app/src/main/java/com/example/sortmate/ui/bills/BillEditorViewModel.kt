@@ -21,6 +21,7 @@ import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 import java.util.Locale
+import java.io.File
 
 data class BillEditorUiState(
     val loading: Boolean = true,
@@ -34,6 +35,7 @@ data class BillEditorUiState(
     val dueAt: Long = daysFromNow(7),
     val ocrResult: ReceiptScanResult? = null,
     val receiptPath: String? = null,
+    val sharedHousehold: Boolean = false,
     val isProcessing: Boolean = false,
     val isSaving: Boolean = false,
     val saved: Boolean = false,
@@ -49,6 +51,7 @@ private data class EditorContext(
     val household: HouseholdEntity?,
     val members: List<MemberEntity>,
     val memberId: String?,
+    val shared: Boolean,
 )
 
 @OptIn(ExperimentalCoroutinesApi::class)
@@ -68,13 +71,13 @@ class BillEditorViewModel(
                 .flatMapLatest { session ->
                     val householdId = session.householdId
                     if (householdId == null) {
-                        flowOf(EditorContext(null, emptyList(), session.memberId))
+                        flowOf(EditorContext(null, emptyList(), session.memberId, false))
                     } else {
                         combine(
                             repository.observeHousehold(householdId),
                             repository.observeMembers(householdId),
                         ) { household, members ->
-                            EditorContext(household, members, session.memberId)
+                            EditorContext(household, members, session.memberId, session.cloudBacked)
                         }
                     }
                 }
@@ -86,6 +89,7 @@ class BillEditorViewModel(
                         current.copy(
                             loading = false,
                             household = context.household,
+                            sharedHousehold = context.shared,
                             members = context.members,
                             currentMemberId = context.memberId,
                             paidByMemberId = paidBy,
@@ -96,13 +100,16 @@ class BillEditorViewModel(
     }
 
     fun processImage(uri: Uri) {
-        if (_state.value.isProcessing) return
+        if (_state.value.isProcessing || _state.value.isSaving || _state.value.saved) return
         _state.update { it.copy(isProcessing = true, error = null) }
         viewModelScope.launch {
             val storedPath = ReceiptImageStore.copyToInternalStorage(container.appContext, uri)
-            if (storedPath != null) {
-                _state.update { it.copy(receiptPath = storedPath) }
+            if (storedPath == null) {
+                _state.update { it.copy(isProcessing = false, error = "Couldn't attach this photo. Retake it or enter the bill by hand.") }
+                return@launch
             }
+            _state.value.receiptPath?.let { File(it).delete() }
+            _state.update { it.copy(receiptPath = storedPath, ocrResult = null) }
             runCatching {
                 container.receiptOcrProcessor.recognize(container.appContext, uri)
             }.onSuccess { result ->
@@ -131,11 +138,24 @@ class BillEditorViewModel(
                 _state.update { current ->
                     current.copy(
                         isProcessing = false,
-                        error = "Could not read the receipt. Try again or enter it manually.",
+                        error = "Photo attached. Enter the amount below or retake the photo.",
                     )
                 }
             }
         }
+    }
+
+    fun removePhoto() {
+        val current = _state.value
+        if (current.isProcessing || current.isSaving || current.saved) return
+        current.receiptPath?.let { File(it).delete() }
+        _state.update { it.copy(receiptPath = null, ocrResult = null, error = null) }
+    }
+
+    override fun onCleared() {
+        val current = _state.value
+        if (!current.saved && !current.isSaving) current.receiptPath?.let { File(it).delete() }
+        super.onCleared()
     }
 
     fun setTitle(value: String) = _state.update { it.copy(title = value, error = null) }
@@ -153,7 +173,7 @@ class BillEditorViewModel(
 
     fun save() {
         val current = _state.value
-        if (current.isSaving || current.saved) return
+        if (current.isSaving || current.saved || current.isProcessing) return
         val household = current.household
         val total = current.totalCents
         if (household == null) {

@@ -1,5 +1,6 @@
 package com.example.sortmate.ui.components
 
+import android.graphics.Bitmap
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -22,7 +23,12 @@ import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.SpanStyle
@@ -34,6 +40,7 @@ import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import com.example.sortmate.data.local.entity.BillEntity
 import com.example.sortmate.data.local.entity.ChoreEntity
+import com.example.sortmate.ui.bills.ReceiptViewer
 import com.example.sortmate.util.formatDueDate
 import com.example.sortmate.util.formatPeso
 import com.example.sortmate.util.formatPesoShort
@@ -46,6 +53,7 @@ fun BillCard(
     myShareCents: Long? = null,
     onSettleToggle: (() -> Unit)? = null,
     onDelete: (() -> Unit)? = null,
+    loadReceipt: suspend (BillEntity) -> Bitmap?,
 ) {
     val accent = if (bill.isSettled) {
         MaterialTheme.colorScheme.onSurfaceVariant
@@ -142,14 +150,9 @@ fun BillCard(
                         withStyle(SpanStyle(color = dueColor)) {
                             append(formatDueDate(bill.dueAt))
                         }
-                        if (bill.ocrConfidence != null) {
-                            withStyle(SpanStyle(color = MaterialTheme.colorScheme.primary)) {
-                                append("  ·  OCR ${bill.ocrConfidence}%")
-                            }
-                        }
                         if (!bill.isSynced) {
                             withStyle(SpanStyle(color = MaterialTheme.colorScheme.secondary)) {
-                                append("  ·  local")
+                                append("  ·  Saved on this phone")
                             }
                         }
                     },
@@ -175,6 +178,14 @@ fun BillCard(
                         )
                     }
                 }
+            }
+            if (bill.receiptUri != null || bill.receiptObjectPath != null) {
+                var showReceipt by rememberSaveable(bill.id) { mutableStateOf(false) }
+                TextButton(onClick = { showReceipt = true }) { Text("View receipt") }
+                if (bill.receiptUploadPending) {
+                    Text("Receipt pending upload", style = MaterialTheme.typography.labelMedium)
+                }
+                if (showReceipt) ReceiptViewer(bill.title, { loadReceipt(bill) }, { showReceipt = false })
             }
         }
     }

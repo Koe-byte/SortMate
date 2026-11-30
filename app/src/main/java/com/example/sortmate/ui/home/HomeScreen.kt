@@ -192,6 +192,7 @@ fun HomeScreen(
                         upcoming.forEach { bill ->
                             BillCard(
                                 bill = bill,
+                                loadReceipt = viewModel::openReceipt,
                                 paidByName = state.members
                                     .firstOrNull { it.id == bill.paidByMemberId }?.name
                                     ?: "Someone",

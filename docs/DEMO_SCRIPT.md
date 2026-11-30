@@ -73,7 +73,7 @@ Narrate while ML Kit runs:
 
 > "CameraX captures a still, we copy it into app-private storage, and ML Kit recognizes text on-device. Our pure-Kotlin parser then prefers 'grand total' over 'subtotal', ignores VAT, cash, and change, and falls back to the largest amount if no keyword exists."
 
-5. Show the prefilled **title, merchant, total**, the receipt thumbnail, and the confidence badge.
+5. Show the prefilled **title, merchant, total** and receipt thumbnail. The user can correct the total, retake the photo, or remove it before saving.
 6. Point out **Paid by** chips and the **Split preview**: total ÷ roommates, with exact cent distribution.
 7. Tap **Save and split**.
 
@@ -86,19 +86,20 @@ Fallback if the scan fails: type the total manually and say:
 1. The new bill appears at the top of **Bills** (navigate via the bottom bar if the editor returned to Home).
 2. Point out the **household outstanding** card and **your share**.
 3. Tap the checkbox to settle a bill; it moves to the **Settled** section. Tap again to reopen.
-4. Mention sync indicators: `local` while a Supabase write is pending, gone after acknowledgement.
+4. Tap **View receipt** on the bill. Try **Zoom in** to read a line item. On a shared bill, show the same receipt from a housemate's phone after the upload finishes.
 
 ### 4:30 — Home + campus presence (1 min 30 s)
 
 1. Go to **Household**.
-2. Scroll to **Home geofence**. If coordinates are missing, tap **Save current location**; grant fine location. Explain that the radius is 100–120 m.
-3. Scroll to **Campus geofence**. Save the campus coordinates (or use the current location if presenting on campus). Point out that it is a separate fence, not a replacement for home.
-4. Point out the "Open location permissions" hint for "Allow all the time".
-5. Under **Demo the pipeline**, tap **Campus**, then **Home**, then **Away**.
+2. Open **Home location**. At home, tap **Save my current location** and grant precise location.
+3. Repeat under **Campus location** on campus. Use **Edit shared location** to choose a wider distance if needed.
+4. Tap **Set up location access** if prompted, then grant **Allow all the time**.
+5. Show how **Automatic status on this phone** affects only this device, while **Remove location for everyone** affects the household.
+6. Under **Set my status**, tap **On campus**, **At home**, then **Away**.
 
 > "Play Services reports which fence fired. A home exit arriving after a campus entry does not clear the campus badge. These buttons share the receiver's presence write; the physical walk is a separate test."
 
-6. Watch the Home presence pill and member status change. If notifications are enabled, show the notification shade entry.
+7. Watch the Home presence pill and member status change. If notifications are enabled, show the notification shade entry.
 
 If Supabase is live, show the other device's presence update arriving.
 
@@ -153,7 +154,7 @@ Cloud Functions require Blaze. Supabase gives Postgres, anonymous auth, realtime
 Offline-first, instant UI, deterministic demo, and a clean separation between transport and presentation. Realtime changes feed Room; the UI never observes PostgREST directly.
 
 **Why ML Kit instead of a cloud OCR API?**
-Privacy (receipts stay on-device), no API keys or per-scan cost, and it works without connectivity. The trade-off is heuristic parsing on unusual receipts.
+Text recognition runs on-device without a per-scan cost or connection. When a photo is attached to a shared bill, the household can open it after sync. Unusual receipt layouts may need a manual correction.
 
 **How do you handle split rounding?**
 `SplitCalculator` distributes leftover cents to the first participants; shares always sum exactly to the total. Bills store integer cents.
@@ -174,4 +175,4 @@ Supabase RLS scopes every row to `members.auth_user_id = auth.uid()`. We verifie
 A manual `AppContainer` keeps the dependency graph visible for the defense and avoids KSP overhead in a small app.
 
 **What is not implemented?**
-Weighted splits, receipt image upload, recurring bills, notification actions, real accounts, and the physical 5A measurements. These are listed in the roadmap and evaluation page.
+Weighted splits, recurring bills, notification actions, real accounts, and the physical 5A measurements. These are listed in the roadmap and evaluation page.

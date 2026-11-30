@@ -48,6 +48,8 @@ class HomeViewModel(
     private val preferences: UserPreferences,
 ) : ViewModel() {
 
+    suspend fun openReceipt(bill: BillEntity) = billRepository.openReceipt(bill)
+
     val uiState: StateFlow<HomeUiState> = preferences.session
         .flatMapLatest { session ->
             val householdId = session.householdId

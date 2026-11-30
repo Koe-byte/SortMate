@@ -17,6 +17,8 @@ import io.github.jan.supabase.realtime.RealtimeChannel
 import io.github.jan.supabase.realtime.channel
 import io.github.jan.supabase.realtime.postgresChangeFlow
 import io.github.jan.supabase.realtime.realtime
+import io.github.jan.supabase.storage.storage
+import io.ktor.http.ContentType
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.flow.conflate
@@ -115,6 +117,21 @@ class SupabaseDataSource(
             supabase.from(TABLE_CHORES).upsert(chore.toWrite())
             true
         } ?: false
+
+    override suspend fun shareReceipt(bill: BillEntity, path: String, jpeg: ByteArray): Boolean =
+        withClient("share receipt") { supabase ->
+            supabase.storage.from(RECEIPTS).upload(path, jpeg) {
+                upsert = true
+                contentType = ContentType.Image.JPEG
+            }
+            supabase.from(TABLE_BILLS).update(buildJsonObject { put("receipt_object_path", path) }) {
+                filter { eq("id", bill.id); eq("is_deleted", false) }
+                select(Columns.list("id"))
+            }.decodeSingleOrNull<RowId>()?.id == bill.id
+        } ?: false
+
+    override suspend fun downloadReceipt(path: String): ByteArray? =
+        withClient("open receipt") { it.storage.from(RECEIPTS).downloadAuthenticated(path) }
 
     private suspend inline fun <reified T : Any> SupabaseClient.rows(table: String, householdId: String): List<T> =
         from(table).select { filter { eq("household_id", householdId) } }.decodeList<T>()
@@ -307,7 +324,7 @@ class SupabaseDataSource(
         @SerialName("split_type") val splitType: String = "EQUAL",
         @SerialName("due_at") val dueAt: String? = null,
         @SerialName("created_at") val createdAt: String? = null,
-        @SerialName("receipt_uri") val receiptUri: String? = null,
+        @SerialName("receipt_object_path") val receiptObjectPath: String? = null,
         @SerialName("ocr_confidence") val ocrConfidence: Int? = null,
         @SerialName("is_settled") val isSettled: Boolean = false,
         @SerialName("is_deleted") val isDeleted: Boolean = false,
@@ -324,7 +341,7 @@ class SupabaseDataSource(
             splitType = SplitType.entries.firstOrNull { it.name == splitType } ?: SplitType.EQUAL,
             dueAt = dueAt.toEpochMillis(),
             createdAt = createdAt.toEpochMillis() ?: 0L,
-            receiptUri = receiptUri,
+            receiptObjectPath = receiptObjectPath?.takeIf { it == "$householdId/$id.jpg" },
             ocrConfidence = ocrConfidence,
             isSettled = isSettled,
             isDeleted = isDeleted,
@@ -391,7 +408,6 @@ class SupabaseDataSource(
         @SerialName("split_among_member_ids") val splitAmongMemberIds: List<String>,
         @SerialName("split_type") val splitType: String,
         @SerialName("due_at") val dueAt: String?,
-        @SerialName("receipt_uri") val receiptUri: String?,
         @SerialName("ocr_confidence") val ocrConfidence: Int?,
         @SerialName("is_settled") val isSettled: Boolean,
         @SerialName("is_deleted") val isDeleted: Boolean,
@@ -443,7 +459,6 @@ class SupabaseDataSource(
         splitAmongMemberIds = splitAmongMemberIds,
         splitType = splitType.name,
         dueAt = dueAt.toIsoString(),
-        receiptUri = receiptUri,
         ocrConfidence = ocrConfidence,
         isSettled = isSettled,
         isDeleted = isDeleted,
@@ -465,6 +480,7 @@ class SupabaseDataSource(
         const val TABLE_HOUSEHOLDS = "households"
         const val TABLE_MEMBERS = "members"
         const val TABLE_BILLS = "bills"
+        const val RECEIPTS = "bill-receipts"
         const val TABLE_CHORES = "chores"
 
         fun Long?.toIsoString(): String? = this?.let { Instant.ofEpochMilli(it).toString() }

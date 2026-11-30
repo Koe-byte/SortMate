@@ -12,6 +12,7 @@ import com.example.sortmate.data.repository.ChoreRepository
 import com.example.sortmate.data.repository.HouseholdRepository
 import com.example.sortmate.data.sync.NetworkMonitor
 import com.example.sortmate.data.sync.RealtimeSyncManager
+import com.example.sortmate.location.GeofenceCoordinator
 import com.example.sortmate.location.GeofenceManager
 import com.example.sortmate.location.LocationProvider
 import com.example.sortmate.notifications.NotificationHelper
@@ -23,6 +24,7 @@ import io.github.jan.supabase.auth.Auth
 import io.github.jan.supabase.createSupabaseClient
 import io.github.jan.supabase.postgrest.Postgrest
 import io.github.jan.supabase.realtime.Realtime
+import io.github.jan.supabase.storage.Storage
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -73,6 +75,7 @@ class AppContainer(private val context: Context) {
                     install(Auth)
                     install(Postgrest)
                     install(Realtime)
+                    install(Storage)
                 }
             }.getOrNull()
         }
@@ -100,7 +103,7 @@ class AppContainer(private val context: Context) {
     }
 
     val billRepository: BillRepository by lazy {
-        BillRepository(database.billDao(), remoteDataSource, userPreferences)
+        BillRepository(database.billDao(), remoteDataSource, userPreferences, appContext.filesDir, applicationScope)
     }
 
     val choreRepository: ChoreRepository by lazy {
@@ -120,6 +123,15 @@ class AppContainer(private val context: Context) {
     val networkMonitor: NetworkMonitor by lazy { NetworkMonitor(appContext) }
     val geofenceManager: GeofenceManager by lazy { GeofenceManager(appContext) }
     val locationProvider: LocationProvider by lazy { LocationProvider(appContext) }
+    val geofenceCoordinator: GeofenceCoordinator by lazy {
+        GeofenceCoordinator(
+            context = appContext,
+            preferences = userPreferences,
+            repository = householdRepository,
+            geofences = geofenceManager,
+            locations = locationProvider,
+        )
+    }
     val notificationHelper: NotificationHelper by lazy { NotificationHelper(appContext) }
     val receiptOcrProcessor: ReceiptOcrProcessor by lazy { ReceiptOcrProcessor() }
 
@@ -135,6 +147,14 @@ class AppContainer(private val context: Context) {
     fun start() {
         notificationHelper.createChannels()
         ReminderScheduler.scheduleAll(appContext)
+
+        // Fences are lost after a reboot, an app update, a force-stop or a
+        // Play Services data reset. Restore them on every cold start instead
+        // of waiting for the user to tap Refresh or reboot the phone.
+        applicationScope.launch {
+            geofenceCoordinator.watchSavedBoundaries()
+        }
+
         applicationScope.launch {
             userPreferences.session
                 .map { it.householdId }

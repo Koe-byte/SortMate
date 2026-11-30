@@ -1,6 +1,7 @@
 package com.example.sortmate.data.local.entity
 
 import androidx.room.Entity
+import androidx.room.ColumnInfo
 import androidx.room.Index
 import androidx.room.PrimaryKey
 import com.example.sortmate.domain.model.SplitType
@@ -26,6 +27,8 @@ data class BillEntity(
     val updatedAt: Long = System.currentTimeMillis(),
     val isSynced: Boolean = false,
     val isDeleted: Boolean = false,
+    val receiptObjectPath: String? = null,
+    @ColumnInfo(defaultValue = "0") val receiptUploadPending: Boolean = false,
 ) {
     fun shareCents(memberId: String): Long {
         if (memberId !in splitAmongMemberIds || splitAmongMemberIds.isEmpty()) return 0L

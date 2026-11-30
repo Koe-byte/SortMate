@@ -16,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
-import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
@@ -31,7 +30,6 @@ import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.sortmate.ui.components.BillCard
 import com.example.sortmate.ui.components.EmptyState
-import com.example.sortmate.ui.components.InfoBanner
 import com.example.sortmate.ui.components.ScreenHeader
 import com.example.sortmate.ui.components.SectionTitle
 import com.example.sortmate.util.formatPeso
@@ -93,6 +91,7 @@ fun BillsScreen(viewModel: BillsViewModel) {
                                     paidByName = state.memberName(bill.paidByMemberId),
                                     myShareCents = state.currentMemberId?.let(bill::shareCents),
                                     onSettleToggle = { viewModel.setSettled(bill, true) },
+                                    loadReceipt = viewModel::openReceipt,
                                     onDelete = { viewModel.delete(bill) },
                                 )
                             }
@@ -113,6 +112,7 @@ fun BillsScreen(viewModel: BillsViewModel) {
                                     bill = bill,
                                     paidByName = state.memberName(bill.paidByMemberId),
                                     onSettleToggle = { viewModel.setSettled(bill, false) },
+                                    loadReceipt = viewModel::openReceipt,
                                     onDelete = { viewModel.delete(bill) },
                                 )
                             }
@@ -122,14 +122,6 @@ fun BillsScreen(viewModel: BillsViewModel) {
             }
         }
 
-        item {
-            Column(modifier = Modifier.padding(horizontal = 20.dp, vertical = 8.dp)) {
-                InfoBanner(
-                    text = "Bills are split equally across every housemate. OCR confidence is saved with each scanned receipt.",
-                    icon = Icons.Rounded.CloudOff,
-                )
-            }
-        }
     }
 }
 

@@ -39,6 +39,8 @@ interface RemoteDataSource {
     suspend fun upsertHousehold(household: HouseholdEntity): Boolean
     suspend fun upsertMember(member: MemberEntity): Boolean
     suspend fun upsertBill(bill: BillEntity): Boolean
+    suspend fun shareReceipt(bill: BillEntity, path: String, jpeg: ByteArray): Boolean
+    suspend fun downloadReceipt(path: String): ByteArray?
     suspend fun upsertChore(chore: ChoreEntity): Boolean
 
     suspend fun fetchHousehold(householdId: String): HouseholdEntity?

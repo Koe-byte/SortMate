@@ -27,7 +27,12 @@ interface BillDao {
 
     @Transaction
     suspend fun mergeRemote(bill: BillEntity) {
-        if (get(bill.id)?.isSynced != false) upsert(bill)
+        val local = get(bill.id)
+        if (local?.isSynced == false) return
+        upsert(bill.copy(
+            receiptUri = local?.receiptUri,
+            receiptUploadPending = !bill.isDeleted && bill.receiptObjectPath == null && local?.receiptUploadPending == true,
+        ))
     }
 
     @Upsert
@@ -45,7 +50,7 @@ interface BillDao {
     @Query(
         """
         UPDATE bills
-        SET isDeleted = 1, updatedAt = :now, isSynced = 0
+        SET isDeleted = 1, updatedAt = :now, isSynced = 0, receiptUploadPending = 0
         WHERE id = :id
         """,
     )
@@ -54,11 +59,14 @@ interface BillDao {
     @Query("SELECT * FROM bills WHERE householdId = :householdId AND isDeleted = 0 AND isSettled = 0 AND dueAt BETWEEN :from AND :to")
     suspend fun getDueBetween(householdId: String, from: Long, to: Long): List<BillEntity>
 
-    @Query("SELECT * FROM bills WHERE householdId = :householdId AND isSynced = 0")
+    @Query("SELECT * FROM bills WHERE householdId = :householdId AND (isSynced = 0 OR receiptUploadPending = 1)")
     suspend fun getUnsynced(householdId: String): List<BillEntity>
 
     @Query("UPDATE bills SET isSynced = 1 WHERE id = :id AND updatedAt = :version")
     suspend fun markSynced(id: String, version: Long): Int
+
+    @Query("UPDATE bills SET receiptObjectPath = :path, receiptUploadPending = 0 WHERE id = :id AND isDeleted = 0")
+    suspend fun markReceiptShared(id: String, path: String)
 
     @Query("DELETE FROM bills")
     suspend fun clear()

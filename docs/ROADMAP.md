@@ -74,7 +74,7 @@ Related notes: [[00 - SortMate]] · [[04 - Evaluation]] · [[06 - Tickets]]
 ## Known gaps and risks 🟡
 
 - Equal split only; `SplitType` is stored but no weighted UI.
-- Receipt photos are local-only (no Supabase Storage upload).
+- Older receipt photos and demo-household receipts stay on the original phone. Sharing newly attached receipts requires the private bill receipts migration.
 - Anonymous auth is demo-grade: an install cannot recover its identity on a new device. Production needs real accounts and invitations.
 - Location background permission must be granted manually on Android 10+; geofencing while the app is closed is not exercised in a typical indoor demo.
 - Free Supabase projects pause after inactivity. Wake the project and warm the Edge Function before the defense.
@@ -84,7 +84,7 @@ Related notes: [[00 - SortMate]] · [[04 - Evaluation]] · [[06 - Tickets]]
 
 ## Next steps ⬜
 
-1. **Storage:** upload receipt JPEGs to Supabase Storage, keep a download URL, show thumbnails on other devices.
+1. **Receipt sharing verification:** scan a bill offline, reconnect, and open its photo on another household phone.
 2. **Split types:** weighted and per-item splitting; receipt line-item assignment UI.
 3. **Recurring bills:** monthly rent/internet templates with generated due dates.
 4. **Chore rotation:** weekly rotation rules and fair-share stats.

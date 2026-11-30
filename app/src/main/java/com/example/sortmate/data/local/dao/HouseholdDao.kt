@@ -58,6 +58,52 @@ interface HouseholdDao {
     @Query(
         """
         UPDATE households
+        SET homeLatitude = NULL,
+            homeLongitude = NULL,
+            updatedAt = :now,
+            isSynced = 0
+        WHERE id = :id
+        """,
+    )
+    suspend fun clearHomeGeofence(id: String, now: Long)
+
+    @Query(
+        """
+        UPDATE households
+        SET campusLatitude = NULL,
+            campusLongitude = NULL,
+            updatedAt = :now,
+            isSynced = 0
+        WHERE id = :id
+        """,
+    )
+    suspend fun clearCampusGeofence(id: String, now: Long)
+
+    @Query(
+        """
+        UPDATE households
+        SET geofenceRadiusMeters = :radiusMeters,
+            updatedAt = :now,
+            isSynced = 0
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateHomeRadius(id: String, radiusMeters: Float, now: Long)
+
+    @Query(
+        """
+        UPDATE households
+        SET campusRadiusMeters = :radiusMeters,
+            updatedAt = :now,
+            isSynced = 0
+        WHERE id = :id
+        """,
+    )
+    suspend fun updateCampusRadius(id: String, radiusMeters: Float, now: Long)
+
+    @Query(
+        """
+        UPDATE households
         SET name = :name, updatedAt = :now, isSynced = 0
         WHERE id = :id
         """,

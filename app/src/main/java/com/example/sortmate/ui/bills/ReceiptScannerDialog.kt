@@ -132,7 +132,7 @@ private fun CameraPermissionPrompt(
         )
         Spacer(Modifier.height(8.dp))
         Text(
-            text = "SortMate uses the camera only to scan receipts with on-device ML Kit. Photos stay on your phone.",
+            text = "Use the camera to read the total and attach a photo. You can remove it before saving the bill.",
             style = MaterialTheme.typography.bodyMedium,
             color = Color.White.copy(alpha = 0.75f),
             textAlign = TextAlign.Center,

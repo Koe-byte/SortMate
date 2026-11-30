@@ -6,9 +6,14 @@ import com.example.sortmate.data.local.entity.HouseholdEntity
 import com.example.sortmate.data.local.entity.MemberEntity
 import com.example.sortmate.data.prefs.UserPreferences
 import com.example.sortmate.di.AppContainer
+import com.example.sortmate.domain.GeofenceArea
 import com.example.sortmate.domain.model.PresenceStatus
-import com.example.sortmate.location.GeofenceManager
-import com.example.sortmate.location.hasFineLocation
+import com.example.sortmate.location.BACKGROUND_LOCATION_SAVED_MESSAGE
+import com.example.sortmate.location.FINE_LOCATION_REQUIRED_MESSAGE
+import com.example.sortmate.location.LocationAccess
+import com.example.sortmate.location.MAX_SAVE_ACCURACY_METERS
+import com.example.sortmate.location.currentLocationAccess
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
@@ -19,7 +24,6 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.stateIn
-import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.launch
 
 enum class NotificationSetting {
@@ -27,11 +31,6 @@ enum class NotificationSetting {
     CHORES,
     QUIET_HOURS,
     ACTIVITY,
-}
-
-enum class LocationTarget {
-    HOME,
-    CAMPUS,
 }
 
 data class HouseholdUiState(
@@ -46,6 +45,8 @@ data class HouseholdUiState(
     val choreReminders: Boolean = true,
     val quietHoursAlerts: Boolean = true,
     val activityAlerts: Boolean = true,
+    val locationAccess: LocationAccess = LocationAccess(false, false),
+    val activeGeofences: Set<GeofenceArea> = emptySet(),
 ) {
     val isLeader: Boolean get() = currentMember?.role?.contains("Leader", ignoreCase = true) == true
 }
@@ -62,18 +63,28 @@ class HouseholdViewModel(
     val message: StateFlow<String?> = _message.asStateFlow()
 
     private val _isLocating = MutableStateFlow(false)
+    private val _locationAccess = MutableStateFlow(
+        currentLocationAccess(container.appContext),
+    )
 
     val uiState: StateFlow<HouseholdUiState> = preferences.session
         .flatMapLatest { session ->
             val householdId = session.householdId
             if (householdId == null) {
-                flowOf(HouseholdUiState(loading = false))
+                flowOf(
+                    HouseholdUiState(
+                        loading = false,
+                        locationAccess = _locationAccess.value,
+                    ),
+                )
             } else {
                 combine(
                     repository.observeHousehold(householdId),
                     repository.observeMembers(householdId),
                     _isLocating,
-                ) { household, members, locating ->
+                    _locationAccess,
+                    container.geofenceCoordinator.activeAreas,
+                ) { household, members, locating, access, active ->
                     HouseholdUiState(
                         loading = false,
                         household = household,
@@ -86,6 +97,8 @@ class HouseholdViewModel(
                         choreReminders = session.choreReminders,
                         quietHoursAlerts = session.quietHoursAlerts,
                         activityAlerts = session.activityAlerts,
+                        locationAccess = access,
+                        activeGeofences = active,
                     )
                 }
             }
@@ -93,7 +106,10 @@ class HouseholdViewModel(
         .stateIn(
             scope = viewModelScope,
             started = SharingStarted.WhileSubscribed(5_000),
-            initialValue = HouseholdUiState(cloudAvailable = container.supabaseAvailable),
+            initialValue = HouseholdUiState(
+                cloudAvailable = container.supabaseAvailable,
+                locationAccess = _locationAccess.value,
+            ),
         )
 
     fun updatePresence(status: PresenceStatus) {
@@ -108,7 +124,7 @@ class HouseholdViewModel(
             repository.updatePresence(status)
             val session = preferences.session.first()
             if (session.activityAlerts) container.notificationHelper.showPresenceUpdate(status)
-            _message.value = "Simulated presence: ${status.label}."
+            _message.value = "Your status is now ${status.label}."
         }
     }
 
@@ -142,89 +158,159 @@ class HouseholdViewModel(
         }
     }
 
-    fun useCurrentLocation(target: LocationTarget) {
+    /**
+     * Called from the screen whenever it resumes so returning from Android
+     * settings immediately updates the warning and registers any saved fence
+     * after the user grants "Allow all the time".
+     */
+    fun refreshLocationPermissions() {
+        val access = currentLocationAccess(container.appContext)
+        val previous = _locationAccess.value
+        _locationAccess.value = access
+
+        if (access.canGeofence) {
+            viewModelScope.launch {
+                val restored = container.geofenceCoordinator.restoreSavedGeofences(force = !previous.canGeofence)
+                if (restored.isFailure) {
+                    _message.value = "Couldn't turn on automatic status. Check your location settings and try again."
+                } else if (!previous.canGeofence) {
+                    container.geofenceCoordinator.reconcilePresence()
+                }
+            }
+        }
+    }
+
+    fun useCurrentLocation(target: GeofenceArea) {
         if (_isLocating.value) return
         viewModelScope.launch {
-            if (!hasFineLocation(container.appContext)) {
-                _message.value = "Allow precise location first, then try again."
+            val access = currentLocationAccess(container.appContext)
+            _locationAccess.value = access
+            if (!access.fine) {
+                _message.value = FINE_LOCATION_REQUIRED_MESSAGE
                 return@launch
             }
+
             _isLocating.value = true
             try {
                 val location = container.locationProvider.currentLocation()
                 if (location == null) {
-                    _message.value = "No location fix yet. Move near a window and retry."
+                    _message.value = "Couldn't find your location. Move near a window and try again."
                     return@launch
                 }
                 val household = uiState.value.household ?: return@launch
                 val radius = when (target) {
-                    LocationTarget.HOME -> household.geofenceRadiusMeters
-                    LocationTarget.CAMPUS -> household.campusRadiusMeters
+                    GeofenceArea.HOME -> household.geofenceRadiusMeters
+                    GeofenceArea.CAMPUS -> household.campusRadiusMeters
+                }
+                if (!location.hasAccuracy() || location.accuracy > minOf(radius, MAX_SAVE_ACCURACY_METERS)) {
+                    _message.value = "Your phone can't pinpoint this spot yet. Try again outdoors."
+                    return@launch
                 }
                 when (target) {
-                    LocationTarget.HOME -> repository.saveHomeGeofence(
+                    GeofenceArea.HOME -> repository.saveHomeGeofence(
                         latitude = location.latitude,
                         longitude = location.longitude,
                         radiusMeters = radius,
                     )
-                    LocationTarget.CAMPUS -> repository.saveCampusGeofence(
-                        latitude = location.latitude,
-                        longitude = location.longitude,
-                        radiusMeters = radius,
-                    )
-                }
-                val registration = when (target) {
-                    LocationTarget.HOME -> container.geofenceManager.registerHomeGeofence(
-                        latitude = location.latitude,
-                        longitude = location.longitude,
-                        radiusMeters = radius,
-                    )
-                    LocationTarget.CAMPUS -> container.geofenceManager.registerCampusGeofence(
+                    GeofenceArea.CAMPUS -> repository.saveCampusGeofence(
                         latitude = location.latitude,
                         longitude = location.longitude,
                         radiusMeters = radius,
                     )
                 }
-                val label = if (target == LocationTarget.HOME) "Home" else "Campus"
-                registration.onSuccess {
-                    _message.value = "$label boundary saved and geofence registered."
-                }.onFailure { error ->
-                    _message.value = error.message
-                        ?: "Boundary saved, but the geofence could not be registered."
+
+                // A saved center is still useful without background access: the
+                // user can keep it for later and the permission banner explains
+                // why automatic detection is off.
+                val registration = container.geofenceCoordinator.refresh(target)
+
+                // Do not wait for the first transition: saving a boundary while
+                // standing inside it should update the badge immediately.
+                if (registration.isSuccess) container.geofenceCoordinator.reconcilePresence(location)
+
+                val label = if (target == GeofenceArea.HOME) "Home" else "Campus"
+                _message.value = when {
+                    registration.isSuccess ->
+                        "$label location saved. Automatic status is on."
+                    !access.background ->
+                        "$label location saved. $BACKGROUND_LOCATION_SAVED_MESSAGE"
+                    else -> "$label location saved. Try turning on automatic status again."
                 }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _message.value = "Couldn't save this location. Please try again."
             } finally {
                 _isLocating.value = false
+                _locationAccess.value = currentLocationAccess(container.appContext)
             }
         }
     }
 
-    fun registerSavedGeofence(target: LocationTarget) {
-        val household = uiState.value.household ?: return
+    fun registerSavedGeofence(target: GeofenceArea) {
         viewModelScope.launch {
-            val result = when (target) {
-                LocationTarget.HOME -> container.geofenceManager.registerHomeGeofence(
-                    household.homeLatitude ?: return@launch, household.homeLongitude ?: return@launch,
-                    household.geofenceRadiusMeters,
-                )
-                LocationTarget.CAMPUS -> container.geofenceManager.registerCampusGeofence(
-                    household.campusLatitude ?: return@launch, household.campusLongitude ?: return@launch,
-                    household.campusRadiusMeters,
-                )
+            val result = container.geofenceCoordinator.refresh(target)
+            if (result.isSuccess) {
+                container.geofenceCoordinator.reconcilePresence()
             }
-            _message.value = result.fold({ "Geofence refreshed." }, { it.message ?: "Could not register geofence." })
-        }
-    }
-
-    fun removeGeofence(target: LocationTarget) {
-        val id = when (target) {
-            LocationTarget.HOME -> GeofenceManager.HOME_GEOFENCE_ID
-            LocationTarget.CAMPUS -> GeofenceManager.CAMPUS_GEOFENCE_ID
-        }
-        viewModelScope.launch {
-            _message.value = container.geofenceManager.remove(id).fold(
-                { "Fence unregistered on this phone until refreshed or restarted after boot." },
-                { it.message ?: "Could not remove the fence." },
+            _message.value = result.fold(
+                { "Automatic status is on for this place." },
+                { "Couldn't turn on automatic status. Check your location settings and try again." },
             )
+        }
+    }
+
+    /**
+     * A campus is much larger than a flat, so a saved point with a 100 m circle
+     * may never fire. Resizing re-registers the fence immediately.
+     */
+    fun setGeofenceRadius(target: GeofenceArea, radiusMeters: Float) {
+        viewModelScope.launch {
+            try {
+                when (target) {
+                    GeofenceArea.HOME -> repository.setHomeRadius(radiusMeters)
+                    GeofenceArea.CAMPUS -> repository.setCampusRadius(radiusMeters)
+                }
+                val label = if (target == GeofenceArea.HOME) "Home" else "Campus"
+                val registration = container.geofenceCoordinator.applySavedArea(target)
+                if (registration.isSuccess) container.geofenceCoordinator.reconcilePresence()
+                _message.value = registration.fold(
+                    { "$label now includes spots within ${radiusMeters.toInt()} m." },
+                    { "Distance saved. Check location access to turn on automatic status." },
+                )
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _message.value = "Couldn't change the distance. Please try again."
+            }
+        }
+    }
+
+    fun removeGeofence(target: GeofenceArea) {
+        viewModelScope.launch {
+            _message.value = container.geofenceCoordinator.remove(target).fold(
+                { "Automatic status is off for this place on your phone." },
+                { "Couldn't turn off updates for this place. Check your location settings." },
+            )
+        }
+    }
+
+    fun clearSavedBoundary(target: GeofenceArea) {
+        viewModelScope.launch {
+            try {
+                when (target) {
+                    GeofenceArea.HOME -> repository.clearHomeGeofence()
+                    GeofenceArea.CAMPUS -> repository.clearCampusGeofence()
+                }
+                container.geofenceCoordinator.applySavedArea(target).getOrThrow()
+                container.geofenceCoordinator.reconcilePresence()
+                val label = if (target == GeofenceArea.HOME) "Home" else "Campus"
+                _message.value = "$label location removed for everyone."
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (error: Exception) {
+                _message.value = "Couldn't finish removing this place. Please try again."
+            }
         }
     }
 
@@ -246,4 +332,5 @@ class HouseholdViewModel(
     fun dismissMessage() {
         _message.value = null
     }
+
 }

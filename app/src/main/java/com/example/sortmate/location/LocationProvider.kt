@@ -1,25 +1,27 @@
 package com.example.sortmate.location
 
-import android.Manifest
 import android.annotation.SuppressLint
 import android.content.Context
-import android.content.pm.PackageManager
 import android.location.Location
-import android.os.Build
-import androidx.core.content.ContextCompat
+import android.os.SystemClock
 import com.google.android.gms.location.LocationServices
 import com.google.android.gms.location.Priority
 import com.google.android.gms.tasks.CancellationTokenSource
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
+import kotlinx.coroutines.withTimeoutOrNull
 
-fun hasFineLocation(context: Context): Boolean =
-    ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_FINE_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED
+/** Reject a cached fix that is older than this when saving or reconciling presence. */
+const val FRESH_LOCATION_MAX_AGE_MS = 2 * 60_000L
 
-fun hasBackgroundLocation(context: Context): Boolean =
-    Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
-        ContextCompat.checkSelfPermission(context, Manifest.permission.ACCESS_BACKGROUND_LOCATION) ==
-        PackageManager.PERMISSION_GRANTED
+/** A boundary saved from a fix worse than this is probably the wrong place. */
+const val MAX_SAVE_ACCURACY_METERS = 250f
+
+/** Only a reasonably precise fix may change presence without a geofence event. */
+const val MAX_RECONCILE_ACCURACY_METERS = 150f
+
+internal fun Location.isFresh(): Boolean =
+    (SystemClock.elapsedRealtimeNanos() - elapsedRealtimeNanos) in 0L..(FRESH_LOCATION_MAX_AGE_MS * 1_000_000L)
 
 class LocationProvider(private val context: Context) {
 
@@ -28,11 +30,25 @@ class LocationProvider(private val context: Context) {
     @SuppressLint("MissingPermission")
     suspend fun currentLocation(): Location? {
         if (!hasFineLocation(context)) return null
-        return runCatching {
-            client.getCurrentLocation(
-                Priority.PRIORITY_HIGH_ACCURACY,
-                CancellationTokenSource().token,
-            ).await()
-        }.getOrNull()
+        val cancellation = CancellationTokenSource()
+        val fix = try {
+            withTimeoutOrNull(LOCATION_TIMEOUT_MS) {
+                client.getCurrentLocation(
+                    Priority.PRIORITY_HIGH_ACCURACY,
+                    cancellation.token,
+                ).await()
+            }
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        } finally {
+            cancellation.cancel()
+        } ?: return null
+        return fix.takeIf { it.isFresh() }
+    }
+
+    private companion object {
+        const val LOCATION_TIMEOUT_MS = 20_000L
     }
 }

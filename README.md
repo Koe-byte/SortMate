@@ -136,7 +136,7 @@ On first launch choose **Explore the demo household**. It seeds:
 - Trash, kitchen, and dish-soap chores
 - Quiet hours 10:00 PM – 6:00 AM
 
-Tap **Scan bill** to capture a real receipt, or use **Household → Demo the pipeline** to simulate home, campus, and away transitions without walking outside.
+Tap **Scan bill** to capture a receipt. To change your presence manually, open **Household → Set my status** and choose **At home**, **On campus**, or **Away**.
 
 See [`docs/DEMO_SCRIPT.md`](docs/DEMO_SCRIPT.md) for a defense-ready walkthrough.
 
@@ -154,7 +154,7 @@ Pure-JVM tests cover the places where bugs would be invisible in the UI:
 - `ReceiptParserTest` — grand total beats subtotal/VAT/change, PHP and comma formats, fallback selection, dates, empty receipts
 - `SplitCalculatorTest` — leftover-cent distribution always sums back to the total
 - `QuietHoursTest` — overnight windows, boundaries, same start/end, formatting
-- `PresenceResolverTest` — home/campus enter and exit, both entering at once, unrelated exits, and no transition
+- `PresenceResolverTest` — home/campus enter and exit, both entering at once, unrelated exits, no transition, single-fix resolution, overlapping circles, and distance maths
 
 Backend verification commands and the 5A measurement harness are documented in [`docs/EVALUATION.md`](docs/EVALUATION.md).
 
@@ -188,7 +188,7 @@ supabase/
 ## Known limitations
 
 - Split type is **equal only**; the domain model has a `SplitType` seam for weighted/custom splits later.
-- Receipt photos are stored in app-private storage and are **not uploaded** to Supabase Storage.
+- New receipt photos are optional bill attachments. In shared households, the app queues them offline and uploads them to the private `bill-receipts` bucket after syncing the bill. Apply the [receipt migration](supabase/migrations/20261130000100_private_bill_receipts.sql) before distributing this version. Local-demo and pre-upgrade photos stay on the original phone.
 - Anonymous auth is sufficient for a class demo; production would add real accounts and stricter household membership proofs.
 - Background geofencing requires the user to choose **"Allow all the time"** in system settings (Android 10+). The demo buttons cover this without leaving the room.
 - The proposal's solution overview refers to the app once as **"DormSync"**; this implementation standardizes on **SortMate**.

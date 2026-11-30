@@ -147,17 +147,21 @@ sequenceDiagram
     UI->>VM: save()
     VM->>Repo: addBill(...)
     Repo->>Room: upsert BillEntity (isSynced=false)
+    Room-->>UI: Flow emits → bill appears
     Repo->>SB: upsert (best effort)
     SB-->>Repo: success → markSynced
-    Room-->>UI: Flow emits → bill appears
+    opt Shared bill with a newly attached photo
+        Repo->>SB: Upload JPEG, then set receipt_object_path
+        Repo->>Room: Clear receiptUploadPending after acknowledgement
+    end
 ```
 
 Design notes:
 
-- ML Kit text recognition runs **on-device**; no receipt image leaves the phone.
+- ML Kit reads the receipt on the phone, including while offline.
 - `ReceiptParser` is pure Kotlin: strong keywords (`grand total`, `total due`, `amount due`) beat weak (`total`), while `subtotal`, `VAT`, `tax`, `discount`, `cash`, and `change` are ignored. With no keyword it falls back to the largest currency-shaped amount.
 - Confidence is heuristic (94/82/58/0) and stored on the bill so the UI can display provenance.
-- The captured image is copied into app-private `filesDir/receipts`. Only the local path is stored; uploading to Supabase Storage is future work.
+- A new scan is saved under `filesDir/receipts`. Room v3 tracks a pending photo separately from bill edits. For a shared bill, sync uploads the JPEG to the private `bill-receipts` bucket and sets `bills.receipt_object_path` after upload succeeds. Remote rows never supply local file paths. Older photos and local-demo bills stay on-device.
 
 ---
 
@@ -169,6 +173,7 @@ sequenceDiagram
     participant HH as HouseholdScreen
     participant VM as HouseholdViewModel
     participant Geo as GeofenceManager
+    participant Coord as GeofenceCoordinator
     participant OS as Play Services
     participant Rx as GeofenceBroadcastReceiver
     participant Res as PresenceResolver
@@ -184,7 +189,10 @@ sequenceDiagram
     VM->>Repo: saveGeofence(target, lat, lng, radius)
     Repo->>Room: update household
     Repo->>SB: upsert household
-    VM->>Geo: registerHome/CampusGeofence(...)
+    VM->>Coord: refresh(area)
+    Coord->>Geo: install(area, circle)
+    VM->>Coord: reconcilePresence(fix)
+    Coord->>Repo: updatePresence if the fix changes the badge
     Note over OS,Rx: Later, device enters/exits either radius
     OS-->>Rx: GeofencingEvent(ENTER or EXIT, ids)
     Rx->>Res: resolve(currentStatus, entered, exited)
@@ -197,7 +205,9 @@ sequenceDiagram
 ```
 
 - Both fences use `NEVER_EXPIRE`, 30-second responsiveness, and `ENTER | EXIT` transitions. One `PendingIntent` serves both.
-- Registration requires fine location **and** background location. On Android 10+ the latter is granted from app settings ("Allow all the time"); the Household screen explains this and links to system settings.
+- Registration requires fine location **and** background location. On Android 10+ the latter is granted from app settings ("Allow all the time"); the Household screen explains this, offers a direct action, and re-checks the grant on resume.
+- `GeofenceCoordinator` owns the fence lifecycle. It registers saved boundaries on cold start, after `MY_PACKAGE_REPLACED`, after boot, and when Play Services reports `GEOFENCE_NOT_AVAILABLE` — Android drops fences on upgrade, force-stop, and location-provider resets.
+- Each boundary has a selectable detection area (100 m, 300 m, 1 km). A campus spanning several buildings needs a wider circle than a single address.
 - The receiver only knows which fence fired. `PresenceResolver` applies deterministic rules for overlapping events; see [[03 - Presence]] and ADR-0002.
 - The Household tab exposes **Home**, **Campus**, and **Away** buttons that call the same `updatePresence` path as the receiver.
 
@@ -238,7 +248,7 @@ members
 bills
   id uuid pk, household_id fk, title, merchant, total_cents,
   paid_by_member_id fk, split_among_member_ids uuid[], split_type,
-  due_at, receipt_uri, ocr_confidence, is_settled, is_deleted,
+  due_at, receipt_uri (legacy), receipt_object_path, ocr_confidence, is_settled, is_deleted,
   created_by, updated_by, timestamps
 
 chores
@@ -326,8 +336,10 @@ sequenceDiagram
 | `ChoreReminderWorker` | Daily, initial delay to 18:00 | Counts open chores due today/tomorrow |
 | `QuietHoursWorker` | Daily, initial delay to household start | "Study mode is on" reminder |
 | `SyncWorker` | Every 15 min, network constraint | Push unsynced rows + refresh snapshot |
-| `BootReceiver` | `BOOT_COMPLETED` | Reschedules work and re-registers both geofences if coordinates exist |
+| `BootReceiver` | `BOOT_COMPLETED`, `MY_PACKAGE_REPLACED` | Reschedules work and re-registers both geofences if coordinates exist |
 | `SortMateMessagingService` | FCM delivery | Uploads the token and displays remote alerts using data fields (`title`, `body`, `type`) |
+
+`AppContainer.start()` observes the current household's boundaries. The first Room emission restores the saved fences; later changes update them on this phone. `GeofenceCoordinator.reconcilePresence()` checks a fresh fix against active fences to correct a stale badge.
 
 Channels: `bill_reminders`, `chore_reminders`, `household_alerts`, `quiet_hours`. Notification permission is requested on first entry to the main app (Android 13+). Every sender checks both the runtime permission and `areNotificationsEnabled()`.
 
@@ -367,7 +379,6 @@ Channels: `bill_reminders`, `chore_reminders`, `household_alerts`, `quiet_hours`
 ## 12. Extension points
 
 - `SplitType` already exists on `BillEntity`; add `WEIGHTED`/`CUSTOM` and a calculator strategy.
-- Upload receipt images to Supabase Storage and store a download URL instead of a local path.
 - Replace last-write-wins with `updatedAt` conflict prompts or per-field merge.
 - Add real accounts (email link or OAuth) and migrate anonymous members by linking identities.
 - Add recurring bills and chore rotation.

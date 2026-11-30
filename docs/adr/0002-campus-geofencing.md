@@ -32,8 +32,11 @@ The resolver is pure Kotlin and covered by `PresenceResolverTest`.
 - The receiver and demo buttons share the presence write; only real events exercise Play Services and the resolver.
 - An exit from the *other* area preserves the current badge. The badge cannot encode simultaneous occupancy after separate overlapping events; field-test with distinct centers.
 - If an ENTER event is missed entirely, the status can be stale until the next transition; the manual presence switcher and the demo buttons are the fallback.
-- Radius is stored per boundary (database range 50–1000 m). The UI uses the saved radius; it has no radius slider.
-- Android 10+ requires a separate "Allow all the time" grant; the UI links to app settings and the boot receiver re-registers both fences.
+- Radius is stored per boundary (database range 50–1000 m). The UI offers 100 m, 300 m, and 1 km presets and re-registers the fence on change, because a single-building radius will not fire across a whole campus.
+- Android 10+ requires a separate "Allow all the time" grant. The UI surfaces a persistent "automatic detection is off" banner with a direct action, and re-checks the grant on resume.
+- Geofences are not permanent: Android drops them on reboot, app update, force-stop, and location-provider reset. `GeofenceCoordinator` re-registers on cold start, after `MY_PACKAGE_REPLACED`, after boot, and after `GEOFENCE_NOT_AVAILABLE`.
+- Saving a boundary also resolves presence from the fix that saved it, and app start reconciles from a fresh fix, so a stale badge does not survive until the next crossing.
+- **Remove** only unregisters the fence on that phone; the shared center stays. **Clear saved boundary** deletes the center for the whole household.
 
 ## Alternatives considered
 

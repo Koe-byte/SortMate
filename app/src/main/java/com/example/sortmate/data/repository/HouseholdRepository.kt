@@ -266,7 +266,7 @@ class HouseholdRepository(
         database.withTransaction {
             householdDao.upsert(snapshot.household.copy(isSynced = true))
             memberDao.upsertAll(snapshot.members.filterNot { it.id == memberId } + me)
-            if (snapshot.bills.isNotEmpty()) billDao.upsertAll(snapshot.bills)
+            snapshot.bills.forEach { billDao.mergeRemote(it) }
             if (snapshot.chores.isNotEmpty()) choreDao.upsertAll(snapshot.chores)
         }
         preferences.saveOnboarding(memberId, snapshot.household.id, me.name, cloudBacked = true)
@@ -313,6 +313,34 @@ class HouseholdRepository(
         val householdId = current.householdId ?: return
         val now = System.currentTimeMillis()
         householdDao.updateCampusGeofence(householdId, latitude, longitude, radiusMeters, now)
+        pushHousehold(householdId)
+    }
+
+    suspend fun clearHomeGeofence() {
+        val current = preferences.session.first()
+        val householdId = current.householdId ?: return
+        householdDao.clearHomeGeofence(householdId, System.currentTimeMillis())
+        pushHousehold(householdId)
+    }
+
+    suspend fun clearCampusGeofence() {
+        val current = preferences.session.first()
+        val householdId = current.householdId ?: return
+        householdDao.clearCampusGeofence(householdId, System.currentTimeMillis())
+        pushHousehold(householdId)
+    }
+
+    suspend fun setHomeRadius(radiusMeters: Float) {
+        val current = preferences.session.first()
+        val householdId = current.householdId ?: return
+        householdDao.updateHomeRadius(householdId, radiusMeters, System.currentTimeMillis())
+        pushHousehold(householdId)
+    }
+
+    suspend fun setCampusRadius(radiusMeters: Float) {
+        val current = preferences.session.first()
+        val householdId = current.householdId ?: return
+        householdDao.updateCampusRadius(householdId, radiusMeters, System.currentTimeMillis())
         pushHousehold(householdId)
     }
 

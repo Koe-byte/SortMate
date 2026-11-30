@@ -33,6 +33,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
+import androidx.compose.material3.TextButton
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -55,6 +57,8 @@ import com.example.sortmate.ui.components.SectionCard
 import com.example.sortmate.ui.components.SectionTitle
 import com.example.sortmate.util.formatPeso
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 
 @Composable
 fun BillEditorScreen(
@@ -79,8 +83,6 @@ fun BillEditorScreen(
     ) {
         ScreenHeader(
             title = if (state.saved) "Bill saved" else "New bill",
-            eyebrow = "Receipt pipeline",
-            subtitle = "CameraX → ML Kit OCR → Room → Supabase",
             onBack = onBack,
         )
 
@@ -101,6 +103,7 @@ fun BillEditorScreen(
             ReceiptScanCard(
                 state = state,
                 onScan = { showScanner = true },
+                onRemove = viewModel::removePhoto,
             )
 
             SectionCard {
@@ -139,7 +142,7 @@ fun BillEditorScreen(
                 )
                 if (state.ocrResult?.totalCents != null) {
                     Text(
-                        text = "Detected by OCR · ${state.ocrResult.confidence}% confidence",
+                        text = "Check the amount against your receipt.",
                         style = MaterialTheme.typography.labelMedium,
                         color = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.padding(top = 6.dp),
@@ -244,7 +247,7 @@ fun BillEditorScreen(
 
             Button(
                 onClick = viewModel::save,
-                enabled = !state.isSaving && !state.saved && state.household != null,
+                enabled = !state.isSaving && !state.isProcessing && !state.saved && state.household != null,
                 shape = RoundedCornerShape(14.dp),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -273,11 +276,6 @@ fun BillEditorScreen(
                 }
             }
 
-            Text(
-                text = "SortMate records who paid and how the total is shared. No payment is processed in the app.",
-                style = MaterialTheme.typography.labelMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-            )
         }
     }
 
@@ -296,15 +294,11 @@ fun BillEditorScreen(
 private fun ReceiptScanCard(
     state: BillEditorUiState,
     onScan: () -> Unit,
+    onRemove: () -> Unit,
 ) {
-    val bitmap = remember(state.receiptPath) {
-        state.receiptPath?.let { path ->
-            runCatching {
-                BitmapFactory.decodeFile(
-                    path,
-                    BitmapFactory.Options().apply { inSampleSize = 4 },
-                )
-            }.getOrNull()
+    val bitmap by produceState<android.graphics.Bitmap?>(null, state.receiptPath) {
+        value = withContext(Dispatchers.IO) {
+            state.receiptPath?.let { BitmapFactory.decodeFile(it, BitmapFactory.Options().apply { inSampleSize = 4 }) }
         }
     }
 
@@ -315,7 +309,7 @@ private fun ReceiptScanCard(
                 Text(
                     text = when {
                         state.isProcessing -> "READING"
-                        state.ocrResult != null -> "SCANNED"
+                        state.receiptPath != null -> "ATTACHED"
                         else -> "OPTIONAL"
                     },
                     style = MaterialTheme.typography.labelMedium,
@@ -324,12 +318,13 @@ private fun ReceiptScanCard(
             },
         )
 
-        if (bitmap != null) {
+        val preview = bitmap
+        if (preview != null) {
             Spacer(Modifier.height(10.dp))
             Image(
-                bitmap = bitmap.asImageBitmap(),
+                bitmap = preview.asImageBitmap(),
                 contentDescription = "Captured receipt",
-                contentScale = ContentScale.Crop,
+                contentScale = ContentScale.Fit,
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(170.dp)
@@ -367,24 +362,17 @@ private fun ReceiptScanCard(
             LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
             Spacer(Modifier.height(6.dp))
             Text(
-                text = "Running on-device ML Kit text recognition…",
+                text = "Reading the receipt…",
                 style = MaterialTheme.typography.bodyMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
         }
 
-        val result = state.ocrResult
-        if (result != null) {
+        if (state.receiptPath != null) {
             Spacer(Modifier.height(10.dp))
             Text(
-                text = buildString {
-                    append("Merchant: ")
-                    append(result.merchant ?: "not detected")
-                },
-                style = MaterialTheme.typography.bodyMedium,
-            )
-            Text(
-                text = "${result.items.size} lines parsed · ${result.confidence}% confidence",
+                text = if (state.sharedHousehold) "Your housemates can view this photo once the bill is saved and synced."
+                    else "This photo will stay with the bill on this phone.",
                 style = MaterialTheme.typography.labelMedium,
                 color = MaterialTheme.colorScheme.onSurfaceVariant,
             )
@@ -393,6 +381,7 @@ private fun ReceiptScanCard(
         Spacer(Modifier.height(12.dp))
         OutlinedButton(
             onClick = onScan,
+            enabled = !state.isProcessing && !state.isSaving && !state.saved,
             shape = RoundedCornerShape(12.dp),
             modifier = Modifier.fillMaxWidth(),
         ) {
@@ -402,7 +391,12 @@ private fun ReceiptScanCard(
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(8.dp))
-            Text(if (state.ocrResult == null) "Scan receipt with camera" else "Retake photo")
+            Text(if (state.receiptPath == null) "Scan receipt" else "Retake photo")
+        }
+        if (state.receiptPath != null) {
+            TextButton(onClick = onRemove, enabled = !state.isProcessing && !state.isSaving && !state.saved) {
+                Text("Remove photo")
+            }
         }
     }
 }

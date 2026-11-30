@@ -1,11 +1,25 @@
 package com.example.sortmate.domain
 
 import com.example.sortmate.domain.model.PresenceStatus
+import kotlin.math.asin
+import kotlin.math.cos
+import kotlin.math.sin
+import kotlin.math.sqrt
 
 /** The two places SortMate tracks with Android geofences. */
 enum class GeofenceArea {
     HOME,
     CAMPUS,
+}
+
+/** A circular boundary matching the shape Play Services monitors. */
+data class GeofenceCircle(
+    val latitude: Double,
+    val longitude: Double,
+    val radiusMeters: Float,
+) {
+    fun contains(latitude: Double, longitude: Double): Boolean =
+        distanceMeters(this.latitude, this.longitude, latitude, longitude) <= radiusMeters
 }
 
 /**
@@ -51,4 +65,42 @@ object PresenceResolver {
 
         return next
     }
+
+    /**
+     * Resolves presence from a single GPS fix instead of waiting for a
+     * transition. Used when the app starts or a boundary is saved, so a stale
+     * badge does not survive until the next physical crossing.
+     *
+     * Home wins when the circles overlap, matching [resolve].
+     */
+    fun resolveFromLocation(
+        home: GeofenceCircle?,
+        campus: GeofenceCircle?,
+        latitude: Double,
+        longitude: Double,
+    ): PresenceStatus = when {
+        home?.contains(latitude, longitude) == true -> PresenceStatus.HOME
+        campus?.contains(latitude, longitude) == true -> PresenceStatus.CAMPUS
+        else -> PresenceStatus.AWAY
+    }
 }
+
+/** Great-circle distance in metres. Keeps presence logic testable off-device. */
+fun distanceMeters(
+    fromLatitude: Double,
+    fromLongitude: Double,
+    toLatitude: Double,
+    toLongitude: Double,
+): Double {
+    val latitudeDelta = Math.toRadians(toLatitude - fromLatitude)
+    val longitudeDelta = Math.toRadians(toLongitude - fromLongitude)
+    val fromLatitudeRadians = Math.toRadians(fromLatitude)
+    val toLatitudeRadians = Math.toRadians(toLatitude)
+
+    val a = sin(latitudeDelta / 2) * sin(latitudeDelta / 2) +
+        cos(fromLatitudeRadians) * cos(toLatitudeRadians) *
+        sin(longitudeDelta / 2) * sin(longitudeDelta / 2)
+    return 2 * EARTH_RADIUS_METERS * asin(sqrt(a.coerceIn(0.0, 1.0)))
+}
+
+private const val EARTH_RADIUS_METERS = 6_371_000.0

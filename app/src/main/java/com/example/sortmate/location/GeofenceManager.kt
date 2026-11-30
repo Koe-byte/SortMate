@@ -4,38 +4,35 @@ import android.app.PendingIntent
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import com.example.sortmate.domain.GeofenceArea
+import com.example.sortmate.domain.GeofenceCircle
 import com.google.android.gms.location.Geofence
 import com.google.android.gms.location.GeofencingClient
 import com.google.android.gms.location.GeofencingRequest
 import com.google.android.gms.location.LocationServices
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.tasks.await
 
 class GeofenceManager(private val context: Context) {
 
     private val client: GeofencingClient = LocationServices.getGeofencingClient(context)
 
-    suspend fun registerHomeGeofence(
-        latitude: Double,
-        longitude: Double,
-        radiusMeters: Float = 100f,
-    ): Result<Unit> = register(HOME_GEOFENCE_ID, latitude, longitude, radiusMeters)
-
-    suspend fun registerCampusGeofence(
-        latitude: Double,
-        longitude: Double,
-        radiusMeters: Float = 100f,
-    ): Result<Unit> = register(CAMPUS_GEOFENCE_ID, latitude, longitude, radiusMeters)
+    internal suspend fun install(area: GeofenceArea, circle: GeofenceCircle?): Result<Unit> {
+        val id = when (area) {
+            GeofenceArea.HOME -> HOME_GEOFENCE_ID
+            GeofenceArea.CAMPUS -> CAMPUS_GEOFENCE_ID
+        }
+        return if (circle == null) remove(id) else register(id, circle.latitude, circle.longitude, circle.radiusMeters)
+    }
 
     private suspend fun register(
         requestId: String,
         latitude: Double,
         longitude: Double,
         radiusMeters: Float,
-    ): Result<Unit> = runCatching {
-        check(hasFineLocation(context)) { "Allow precise location first." }
-        check(hasBackgroundLocation(context)) {
-            "Choose \"Allow all the time\" in Location settings so the geofence can run while the app is closed."
-        }
+    ): Result<Unit> = try {
+        check(hasFineLocation(context)) { FINE_LOCATION_REQUIRED_MESSAGE }
+        check(hasBackgroundLocation(context)) { BACKGROUND_LOCATION_REQUIRED_MESSAGE }
 
         val geofence = Geofence.Builder()
             .setRequestId(requestId)
@@ -50,15 +47,32 @@ class GeofenceManager(private val context: Context) {
             .addGeofence(geofence)
             .build()
 
+        // addGeofences replaces any geofence with the same request ID, so saving
+        // the same area again is safe and updates the circle in place.
         client.addGeofences(request, geofencePendingIntent()).await()
+        Result.success(Unit)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
     }
 
-    suspend fun remove(requestId: String): Result<Unit> = runCatching {
+    suspend fun remove(requestId: String): Result<Unit> = try {
         client.removeGeofences(listOf(requestId)).await()
+        Result.success(Unit)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
     }
 
-    suspend fun removeAllGeofences(): Result<Unit> = runCatching {
+    suspend fun removeAllGeofences(): Result<Unit> = try {
         client.removeGeofences(geofencePendingIntent()).await()
+        Result.success(Unit)
+    } catch (cancelled: CancellationException) {
+        throw cancelled
+    } catch (error: Exception) {
+        Result.failure(error)
     }
 
     private fun geofencePendingIntent(): PendingIntent {

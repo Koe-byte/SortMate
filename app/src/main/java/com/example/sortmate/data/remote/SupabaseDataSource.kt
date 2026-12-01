@@ -90,6 +90,12 @@ class SupabaseDataSource(
         )
     }
 
+    override suspend fun leaveHousehold(): Boolean =
+        withClient("leave household") { supabase ->
+            supabase.postgrest.rpc("leave_household")
+            true
+        } ?: false
+
     override suspend fun upsertHousehold(household: HouseholdEntity): Boolean =
         withClient("update household") { supabase ->
             supabase.from(TABLE_HOUSEHOLDS).update(household.toWrite()) {
@@ -293,12 +299,13 @@ class SupabaseDataSource(
     private data class MemberRow(
         val id: String,
         @SerialName("household_id") val householdId: String,
-        @SerialName("auth_user_id") val authUserId: String,
+        @SerialName("auth_user_id") val authUserId: String? = null,
         val name: String,
         val role: String? = null,
         val status: String = "AWAY",
         @SerialName("fcm_token") val fcmToken: String? = null,
         @SerialName("updated_at") val updatedAt: String? = null,
+        @SerialName("left_at") val leftAt: String? = null,
     ) {
         fun toEntity() = MemberEntity(
             id = id,
@@ -309,6 +316,7 @@ class SupabaseDataSource(
             fcmToken = fcmToken,
             updatedAt = updatedAt.toEpochMillis() ?: System.currentTimeMillis(),
             isSynced = true,
+            leftAt = leftAt.toEpochMillis(),
         )
     }
 
@@ -329,6 +337,7 @@ class SupabaseDataSource(
         @SerialName("is_settled") val isSettled: Boolean = false,
         @SerialName("is_deleted") val isDeleted: Boolean = false,
         @SerialName("updated_at") val updatedAt: String? = null,
+        @SerialName("created_by") val createdBy: String? = null,
     ) {
         fun toEntity() = BillEntity(
             id = id,
@@ -347,6 +356,7 @@ class SupabaseDataSource(
             isDeleted = isDeleted,
             updatedAt = updatedAt.toEpochMillis() ?: 0L,
             isSynced = true,
+            createdByMemberId = createdBy,
         )
     }
 

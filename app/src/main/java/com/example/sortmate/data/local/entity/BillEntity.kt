@@ -29,7 +29,17 @@ data class BillEntity(
     val isDeleted: Boolean = false,
     val receiptObjectPath: String? = null,
     @ColumnInfo(defaultValue = "0") val receiptUploadPending: Boolean = false,
+    /**
+     * Member who added the bill. Older rows fall back to the payer, which is
+     * the best available creator hint before this column existed.
+     */
+    val createdByMemberId: String? = null,
 ) {
+    val creatorMemberId: String get() = createdByMemberId ?: paidByMemberId
+
+    fun canBeSettledBy(memberId: String?): Boolean =
+        memberId != null && creatorMemberId == memberId
+
     fun shareCents(memberId: String): Long {
         if (memberId !in splitAmongMemberIds || splitAmongMemberIds.isEmpty()) return 0L
         val base = totalCents / splitAmongMemberIds.size

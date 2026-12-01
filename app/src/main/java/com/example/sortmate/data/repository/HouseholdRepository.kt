@@ -20,6 +20,7 @@ import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import java.util.UUID
@@ -43,6 +44,12 @@ class HouseholdRepository(
 
     fun observeMembers(householdId: String): Flow<List<MemberEntity>> =
         memberDao.observeMembers(householdId)
+
+    /** Members who still belong to the household; former rows keep bill history. */
+    fun observeActiveMembers(householdId: String): Flow<List<MemberEntity>> =
+        memberDao.observeMembers(householdId).map { members ->
+            members.filter { it.leftAt == null }
+        }
 
     @OptIn(kotlinx.coroutines.ExperimentalCoroutinesApi::class)
     fun observeCurrentMember(): Flow<MemberEntity?> =
@@ -172,6 +179,7 @@ class HouseholdRepository(
                 createdAt = now - 86_400_000L,
                 ocrConfidence = 94,
                 isSynced = true,
+                createdByMemberId = me.id,
             ),
             BillEntity(
                 id = UUID.randomUUID().toString(),
@@ -184,6 +192,7 @@ class HouseholdRepository(
                 dueAt = daysFromNow(5),
                 createdAt = now - 172_800_000L,
                 isSynced = true,
+                createdByMemberId = kotnie.id,
             ),
             BillEntity(
                 id = UUID.randomUUID().toString(),
@@ -197,6 +206,7 @@ class HouseholdRepository(
                 createdAt = now - 604_800_000L,
                 isSettled = true,
                 isSynced = true,
+                createdByMemberId = romelie.id,
             ),
         )
 
@@ -376,13 +386,35 @@ class HouseholdRepository(
         val chores = remote.fetchChores(householdId)
         database.withTransaction {
             householdDao.mergeRemote(household)
-            members.forEach { memberDao.mergeRemote(it) }
+            memberDao.reconcileRemote(householdId, members)
             bills.forEach { billDao.mergeRemote(it) }
             chores.forEach { choreDao.mergeRemote(it) }
         }
     }
 
-    suspend fun resetLocalData() {
+    /**
+     * Leaves the shared household, then clears this phone.
+     *
+     * A cloud household must confirm the leave before local state is wiped,
+     * otherwise the phone would silently keep receiving household pushes.
+     * Shared bills and chores stay with the roommates who remain.
+     */
+    suspend fun leaveHousehold(): Result<Unit> = runCatching {
+        val current = preferences.session.first()
+        if (current.cloudBacked) {
+            check(remote.isAvailable) {
+                "Connect to the internet before leaving the household."
+            }
+            check(remote.leaveHousehold()) {
+                "Couldn't leave the household. Check your connection and try again."
+            }
+        }
+        clearLocalData()
+    }
+
+    suspend fun resetLocalData() = clearLocalData()
+
+    private suspend fun clearLocalData() {
         database.withTransaction {
             billDao.clear()
             choreDao.clear()

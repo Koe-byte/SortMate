@@ -220,14 +220,14 @@ sequenceDiagram
 | Table | Important columns | Notes |
 | --- | --- | --- |
 | `households` | `id`, `name`, `joinCode`, `quietStartMinutes`, `quietEndMinutes`, `geofenceRadiusMeters`, `homeLatitude`, `homeLongitude`, `campusLatitude`, `campusLongitude`, `campusRadiusMeters`, `isSynced` | One active household per install |
-| `members` | `id`, `householdId`, `name`, `role`, `status`, `fcmToken`, `isSynced` | `status` is `HOME`, `CAMPUS`, `AWAY` |
-| `bills` | `id`, `householdId`, `title`, `merchant`, `totalCents`, `paidByMemberId`, `splitAmongMemberIds`, `splitType`, `dueAt`, `receiptUri`, `ocrConfidence`, `isSettled`, `isDeleted` | Money is stored in integer cents |
+| `members` | `id`, `householdId`, `name`, `role`, `status`, `fcmToken`, `isSynced`, `leftAt` | `status` is `HOME`, `CAMPUS`, `AWAY`; former members keep their row for bill history |
+| `bills` | `id`, `householdId`, `title`, `merchant`, `totalCents`, `paidByMemberId`, `splitAmongMemberIds`, `splitType`, `dueAt`, `receiptUri`, `ocrConfidence`, `isSettled`, `isDeleted`, `createdByMemberId` | Money is stored in integer cents; only the creator can settle or reopen |
 | `chores` | `id`, `householdId`, `title`, `assignedMemberId`, `dueAt`, `isCompleted`, `completedAt`, `isDeleted` | Soft delete keeps remote sync deterministic |
 
 - Timestamps are epoch milliseconds (`Long`) to avoid `Date`/timezone serialization.
 - `splitAmongMemberIds` is a `List<String>` stored comma-separated by `Converters`; IDs are UUIDs, so commas never occur.
 - `isSynced` and `isDeleted` implement a lightweight outbox: repositories write locally first, then mark the row synced only after Supabase acknowledges. `SyncWorker` replays unsynced rows every 15 minutes.
-- Room schema v2 adds the three campus columns. `app/schemas/.../2.json` is committed; v1 → v2 is an additive `ALTER TABLE` migration.
+- Room schema v2 adds the three campus columns; v4 adds `bills.createdByMemberId` and `members.leftAt`. Schema JSON files are committed with each additive migration.
 
 ### DataStore
 
@@ -242,8 +242,9 @@ households
   campus_latitude, campus_longitude, campus_radius_meters, timestamps
 
 members
-  id uuid pk (= auth.uid()), household_id fk, auth_user_id unique fk,
-  name, role, status, fcm_token, timestamps
+  id uuid pk (= auth.uid() while active), household_id fk,
+  auth_user_id unique fk (nullable for archived history),
+  name, role, status, fcm_token, left_at, timestamps
 
 bills
   id uuid pk, household_id fk, title, merchant, total_cents,
@@ -260,14 +261,14 @@ app_config  -- private, no RLS policies; service_role only
   key text pk, value text
 ```
 
-Join flow: `join_household(p_join_code, p_display_name)` resolves the code inside a `security definer` function, upserts the caller's member row, and returns `{household, member}`. The client then fetches members, bills, and chores and writes them into Room in one transaction.
+Join flow: `join_household(p_join_code, p_display_name)` resolves the code inside a `security definer` function, upserts the caller's member row, and returns `{household, member}`. `leave_household()` removes the caller's auth-linked row, moves their historical bill and chore references to an archived member row (`auth_user_id = null`, `left_at` set), promotes another leader if needed, and deletes the household when the last active member leaves. Archiving lets the same account create or join a household again while roommates still see who paid earlier bills. The client then clears Room and DataStore so the app returns to onboarding.
 
 ### Row Level Security
 
-- `is_household_member(hid)` is a `security definer` helper comparing `members.auth_user_id` to `auth.uid()`.
+- `is_household_member(hid)` is a `security definer` helper comparing `members.auth_user_id` to `auth.uid()` and requiring `left_at is null`.
 - `households`: select/update for members.
-- `members`: household members can read; a caller can update their own name, presence and FCM token. Only create/join RPCs assign membership.
-- `bills`/`chores`: members may select, insert and update, including soft delete.
+- `members`: active household members can read, including former rows; a caller can update their own name, presence and FCM token. Only create/join/leave RPCs assign membership.
+- `bills`/`chores`: members may select, insert and update, including soft delete. A trigger preserves `is_settled` when someone other than `created_by` tries to settle or reopen a bill.
 - `app_config`: no anon/authenticated access. The Edge Function reads it with `service_role`.
 - Client grants are explicit: changing identity or membership is outside normal row updates.
 

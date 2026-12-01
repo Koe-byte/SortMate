@@ -301,7 +301,7 @@ fun ChoresScreen(viewModel: ChoresViewModel) {
 
     if (showAddDialog) {
         AddChoreDialog(
-            members = state.members,
+            members = state.members.filter { it.leftAt == null },
             onDismiss = { showAddDialog = false },
             onAdd = { title, assignee, dueAt ->
                 viewModel.addChore(title, assignee, dueAt)

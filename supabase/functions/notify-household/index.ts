@@ -13,7 +13,7 @@ type WebhookPayload = {
 
 type Member = {
   id: string;
-  auth_user_id: string;
+  auth_user_id: string | null;
   name: string;
   fcm_token: string | null;
 };
@@ -309,7 +309,7 @@ Deno.serve(async (request) => {
     }
 
     const membersResponse = await rest(
-      `members?household_id=eq.${encodeURIComponent(householdId)}&fcm_token=not.is.null&select=id,auth_user_id,name,fcm_token`,
+      `members?household_id=eq.${encodeURIComponent(householdId)}&left_at=is.null&fcm_token=not.is.null&select=id,auth_user_id,name,fcm_token`,
     );
     if (!membersResponse.ok) {
       return json(502, { error: "Could not load household members." });

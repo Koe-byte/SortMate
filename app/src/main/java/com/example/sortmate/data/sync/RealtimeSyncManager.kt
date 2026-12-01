@@ -30,7 +30,9 @@ class RealtimeSyncManager(
 
         subscriptions = listOf(
             remote.observeHousehold(householdId) { it?.let { row -> householdDao.mergeRemote(row) } },
-            remote.observeMembers(householdId) { rows -> rows.forEach { memberDao.mergeRemote(it) } },
+            remote.observeMembers(householdId) { rows ->
+                memberDao.reconcileRemote(householdId, rows)
+            },
             remote.observeBills(householdId) { rows -> rows.forEach { billDao.mergeRemote(it) } },
             remote.observeChores(householdId) { rows -> rows.forEach { choreDao.mergeRemote(it) } },
         )

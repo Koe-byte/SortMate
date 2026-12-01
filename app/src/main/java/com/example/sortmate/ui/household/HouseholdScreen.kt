@@ -28,6 +28,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.Logout
 import androidx.compose.material.icons.rounded.ContentCopy
 import androidx.compose.material.icons.rounded.DeleteForever
 import androidx.compose.material.icons.rounded.Edit
@@ -107,6 +108,7 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
 
     var showRename by remember { mutableStateOf(false) }
     var showQuietHours by remember { mutableStateOf(false) }
+    var showLeave by remember { mutableStateOf(false) }
     var showReset by remember { mutableStateOf(false) }
     var pendingLocationTarget by rememberSaveable { mutableStateOf(GeofenceArea.HOME) }
     var pendingClear by remember { mutableStateOf<GeofenceArea?>(null) }
@@ -181,7 +183,7 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
                     if (household != null) {
                         HouseholdCodeCard(
                             household = household,
-                            memberCount = state.members.size,
+                            memberCount = state.activeMembers.size,
                             onCopy = {
                                 val clipboard = context.getSystemService(ClipboardManager::class.java)
                                 clipboard?.setPrimaryClip(
@@ -200,15 +202,15 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
                     SectionCard {
                         SectionTitle(
                             title = "Roommates",
-                            eyebrow = "${state.members.size} members",
+                            eyebrow = "${state.activeMembers.size} members",
                         )
                         Spacer(Modifier.height(12.dp))
-                        state.members.forEachIndexed { index, member ->
+                        state.activeMembers.forEachIndexed { index, member ->
                             MemberRow(
                                 member = member,
                                 isCurrent = member.id == state.currentMember?.id,
                             )
-                            if (index != state.members.lastIndex) {
+                            if (index != state.activeMembers.lastIndex) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(vertical = 10.dp),
                                     color = tokens.hairline,
@@ -350,8 +352,32 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
                         SectionTitle(title = "This phone")
                         Spacer(Modifier.height(4.dp))
                         Text(
-                            text = "Resetting clears this phone. Bills and chores already shared with roommates stay in the household.",
+                            text = "Leaving removes you from the shared household. Resetting only clears this phone and keeps you signed in.",
                             style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.inkMuted,
+                        )
+                        Spacer(Modifier.height(12.dp))
+                        OutlinedButton(
+                            onClick = { showLeave = true },
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, tokens.danger.copy(alpha = 0.5f)),
+                        ) {
+                            Icon(
+                                imageVector = Icons.AutoMirrored.Rounded.Logout,
+                                contentDescription = null,
+                                modifier = Modifier.size(18.dp),
+                                tint = tokens.danger,
+                            )
+                            Spacer(Modifier.width(8.dp))
+                            Text(
+                                text = "Leave household",
+                                color = tokens.danger,
+                            )
+                        }
+                        Spacer(Modifier.height(8.dp))
+                        Text(
+                            text = "Bills and chores you already shared stay with your roommates. You'll need the household code to rejoin.",
+                            style = MaterialTheme.typography.bodySmall,
                             color = tokens.inkMuted,
                         )
                         Spacer(Modifier.height(12.dp))
@@ -404,6 +430,35 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
             onConfirm = { start, end ->
                 viewModel.setQuietHours(start, end)
                 showQuietHours = false
+            },
+        )
+    }
+
+    if (showLeave) {
+        AlertDialog(
+            onDismissRequest = { showLeave = false },
+            containerColor = tokens.card,
+            shape = RoundedCornerShape(26.dp),
+            title = { Text("Leave this household?") },
+            text = {
+                Text(
+                    "You'll be removed for every roommate and this phone will go back to setup. " +
+                        "Bills and chores already shared stay with the household. " +
+                        "You can rejoin later with the household code.",
+                )
+            },
+            confirmButton = {
+                TextButton(
+                    onClick = {
+                        showLeave = false
+                        viewModel.leaveHousehold()
+                    },
+                ) {
+                    Text("Leave", color = tokens.danger)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showLeave = false }) { Text("Cancel", color = tokens.inkMuted) }
             },
         )
     }

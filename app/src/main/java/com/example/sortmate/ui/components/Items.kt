@@ -57,6 +57,7 @@ fun BillCard(
     modifier: Modifier = Modifier,
     myShareCents: Long? = null,
     onSettleToggle: (() -> Unit)? = null,
+    settleLockReason: String? = null,
     onDelete: (() -> Unit)? = null,
     loadReceipt: suspend (BillEntity) -> Bitmap?,
 ) {
@@ -177,6 +178,17 @@ fun BillCard(
                     )
                 }
             }
+        }
+
+        if (onSettleToggle == null && settleLockReason != null) {
+            Spacer(Modifier.height(4.dp))
+            Text(
+                text = settleLockReason,
+                style = MonoMicroStyle.copy(fontSize = 10.sp),
+                color = tokens.inkMuted,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
 
         if (bill.receiptUri != null || bill.receiptObjectPath != null) {

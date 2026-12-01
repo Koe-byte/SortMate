@@ -94,7 +94,7 @@ fun HomeScreen(
         today.format(DateTimeFormatter.ofPattern("EEEE, MMMM d", Locale.US))
     }
     val currentStatus = state.currentMember?.status ?: PresenceStatus.HOME
-    val homeCount = state.members.count { it.status == PresenceStatus.HOME }
+    val homeCount = state.activeMembers.count { it.status == PresenceStatus.HOME }
 
     val totalItems = (state.bills.size + state.chores.size).coerceAtLeast(1)
     val completedItems = state.bills.count { it.isSettled } + state.chores.count { it.isCompleted }
@@ -192,7 +192,7 @@ fun HomeScreen(
         item {
             PresenceBentoCard(
                 status = currentStatus,
-                memberCount = state.members.size,
+                memberCount = state.activeMembers.size,
                 homeCount = homeCount,
                 onStatusChange = viewModel::setPresence,
             )
@@ -269,7 +269,7 @@ fun HomeScreen(
             BentoCard {
                 SectionTitle(
                     title = "Roommates",
-                    eyebrow = "${state.members.size} active",
+                    eyebrow = "${state.activeMembers.size} active",
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(
@@ -278,7 +278,7 @@ fun HomeScreen(
                         .horizontalScroll(rememberScrollState()),
                     horizontalArrangement = Arrangement.spacedBy(16.dp),
                 ) {
-                    state.members.forEach { member ->
+                    state.activeMembers.forEach { member ->
                         Column(
                             modifier = Modifier.width(64.dp),
                             horizontalAlignment = Alignment.CenterHorizontally,

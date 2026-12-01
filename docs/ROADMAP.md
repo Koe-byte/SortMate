@@ -36,7 +36,7 @@ Related notes: [[00 - SortMate]] · [[04 - Evaluation]] · [[06 - Tickets]]
 
 - [x] `RemoteDataSource` seam; `SupabaseDataSource` is the only vendor adapter
 - [x] Supabase anonymous auth with persisted session
-- [x] Postgres schema, RLS, `create_household` / `join_household` RPCs
+- [x] Postgres schema, RLS, `create_household` / `join_household` / `leave_household` RPCs
 - [x] Realtime publication + per-table channels that refetch into Room
 - [x] Reconnect-triggered outbox flush (`NetworkMonitor`) + `SyncWorker` fallback
 - [x] Database webhook (`pg_net`) → `notify-household` Edge Function → FCM HTTP v1

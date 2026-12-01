@@ -46,6 +46,9 @@ class BillRepository(
         val id = UUID.randomUUID().toString()
         val session = preferences.session.first()
         check(session.householdId == householdId) { "Your household changed. Reopen the bill and try again." }
+        val memberId = checkNotNull(session.memberId) {
+            "Your household changed. Reopen the bill and try again."
+        }
         val bill = BillEntity(
             id = id,
             householdId = householdId,
@@ -59,6 +62,7 @@ class BillRepository(
             receiptUri = receiptUri,
             receiptUploadPending = session.cloudBacked && receiptUri != null,
             ocrConfidence = ocrConfidence,
+            createdByMemberId = memberId,
         )
         billDao.upsert(bill)
         scope.launch { push(id) }
@@ -66,6 +70,13 @@ class BillRepository(
     }
 
     suspend fun setSettled(bill: BillEntity, settled: Boolean) {
+        val session = preferences.session.first()
+        check(session.householdId == bill.householdId) {
+            "Your household changed. Reopen Bills and try again."
+        }
+        check(bill.canBeSettledBy(session.memberId)) {
+            "Only the roommate who added this bill can settle or reopen it."
+        }
         val now = System.currentTimeMillis()
         billDao.setSettled(bill.id, settled, now)
         push(bill.id)

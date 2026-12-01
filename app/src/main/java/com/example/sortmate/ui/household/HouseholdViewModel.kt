@@ -48,6 +48,7 @@ data class HouseholdUiState(
     val locationAccess: LocationAccess = LocationAccess(false, false),
     val activeGeofences: Set<GeofenceArea> = emptySet(),
 ) {
+    val activeMembers: List<MemberEntity> get() = members.filter { it.leftAt == null }
     val isLeader: Boolean get() = currentMember?.role?.contains("Leader", ignoreCase = true) == true
 }
 
@@ -318,6 +319,17 @@ class HouseholdViewModel(
         viewModelScope.launch {
             repository.updateHouseholdName(name)
             _message.value = "Household name updated."
+        }
+    }
+
+    fun leaveHousehold() {
+        viewModelScope.launch {
+            repository.leaveHousehold()
+                .onSuccess { container.geofenceManager.removeAllGeofences() }
+                .onFailure { error ->
+                    _message.value = error.message
+                        ?: "Couldn't leave the household. Check your connection and try again."
+                }
         }
     }
 

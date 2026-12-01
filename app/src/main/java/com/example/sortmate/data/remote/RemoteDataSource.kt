@@ -36,6 +36,9 @@ interface RemoteDataSource {
         displayName: String,
     ): RemoteSnapshot?
 
+    /** Marks the signed-in member as having left their household. */
+    suspend fun leaveHousehold(): Boolean
+
     suspend fun upsertHousehold(household: HouseholdEntity): Boolean
     suspend fun upsertMember(member: MemberEntity): Boolean
     suspend fun upsertBill(bill: BillEntity): Boolean

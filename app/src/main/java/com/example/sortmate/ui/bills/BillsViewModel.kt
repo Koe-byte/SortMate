@@ -9,8 +9,10 @@ import com.example.sortmate.data.prefs.UserPreferences
 import com.example.sortmate.data.repository.BillRepository
 import com.example.sortmate.data.repository.HouseholdRepository
 import kotlinx.coroutines.ExperimentalCoroutinesApi
+import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
@@ -39,6 +41,9 @@ class BillsViewModel(
     private val billRepository: BillRepository,
     private val preferences: UserPreferences,
 ) : ViewModel() {
+
+    private val _message = MutableStateFlow<String?>(null)
+    val message: StateFlow<String?> = _message.asStateFlow()
 
     val uiState: StateFlow<BillsUiState> = preferences.session
         .flatMapLatest { session ->
@@ -69,12 +74,25 @@ class BillsViewModel(
         )
 
     fun setSettled(bill: BillEntity, settled: Boolean) {
-        viewModelScope.launch { billRepository.setSettled(bill, settled) }
+        viewModelScope.launch {
+            runCatching { billRepository.setSettled(bill, settled) }
+                .onFailure { error ->
+                    _message.value = error.message
+                        ?: "Only the roommate who added this bill can change it."
+                }
+        }
     }
 
     suspend fun openReceipt(bill: BillEntity) = billRepository.openReceipt(bill)
 
     fun delete(bill: BillEntity) {
-        viewModelScope.launch { billRepository.deleteBill(bill) }
+        viewModelScope.launch {
+            runCatching { billRepository.deleteBill(bill) }
+                .onFailure { _message.value = it.message ?: "Couldn't delete the bill." }
+        }
+    }
+
+    fun dismissMessage() {
+        _message.value = null
     }
 }

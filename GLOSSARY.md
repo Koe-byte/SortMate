@@ -6,9 +6,11 @@ Students use SortMate to share household expenses, divide chores and see when ro
 
 **Household:** The group of roommates sharing one home, expense list, chore board and quiet-hours schedule. A **join code** is the six-character invitation to that group.
 
-**Member:** A person who belongs to a household. A member can be a bill's payer, a participant in its split or the assignee of a chore.
+**Member:** A person who belongs to a household. A member can be a bill's payer, a participant in its split or the assignee of a chore. A member can leave; their history stays visible under a former-member record, but they no longer count as an active roommate.
 
-**Bill:** A shared expense with one payer and one or more participants. A receipt is optional. Settling a bill marks it as handled; it does not transfer money.
+**Former member:** A person who left a household. Their name stays attached to bills and chores they shared, but they receive no new household data or notifications.
+
+**Bill:** A shared expense with one payer and one or more participants. A receipt is optional. Settling a bill marks it as handled; it does not transfer money. Only the member who added the bill can settle or reopen it.
 
 **Split:** The amount each participant owes toward a bill. An equal split distributes any remaining cents so all shares add up to the recorded total.
 

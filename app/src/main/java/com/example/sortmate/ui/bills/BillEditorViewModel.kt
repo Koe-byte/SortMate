@@ -75,9 +75,14 @@ class BillEditorViewModel(
                     } else {
                         combine(
                             repository.observeHousehold(householdId),
-                            repository.observeMembers(householdId),
+                            repository.observeActiveMembers(householdId),
                         ) { household, members ->
-                            EditorContext(household, members, session.memberId, session.cloudBacked)
+                            EditorContext(
+                                household = household,
+                                members = members,
+                                memberId = session.memberId,
+                                shared = session.cloudBacked,
+                            )
                         }
                     }
                 }

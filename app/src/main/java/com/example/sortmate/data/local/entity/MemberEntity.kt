@@ -18,4 +18,6 @@ data class MemberEntity(
     val fcmToken: String? = null,
     val updatedAt: Long = System.currentTimeMillis(),
     val isSynced: Boolean = false,
+    /** Set when the member left the household, so history keeps their name. */
+    val leftAt: Long? = null,
 )

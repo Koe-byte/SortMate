@@ -29,6 +29,7 @@ data class HomeUiState(
     val bills: List<BillEntity> = emptyList(),
     val chores: List<ChoreEntity> = emptyList(),
 ) {
+    val activeMembers: List<MemberEntity> get() = members.filter { it.leftAt == null }
     val openBills: List<BillEntity> get() = bills.filterNot { it.isSettled }
     val openChores: List<ChoreEntity> get() = chores.filterNot { it.isCompleted }
     val outstandingCents: Long get() = openBills.sumOf { it.totalCents }

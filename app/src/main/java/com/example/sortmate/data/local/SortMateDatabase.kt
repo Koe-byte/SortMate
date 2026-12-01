@@ -25,7 +25,7 @@ import java.io.File
         BillEntity::class,
         ChoreEntity::class,
     ],
-    version = 3,
+    version = 4,
     exportSchema = true,
 )
 @TypeConverters(Converters::class)
@@ -72,13 +72,25 @@ abstract class SortMateDatabase : RoomDatabase() {
             }
         }
 
+        private val MIGRATION_3_4 = object : Migration(3, 4) {
+            override fun migrate(database: SupportSQLiteDatabase) {
+                database.execSQL("ALTER TABLE bills ADD COLUMN createdByMemberId TEXT")
+                // Before this column existed the payer is the closest record of
+                // who added the bill, so keep their settle/reopen control.
+                database.execSQL(
+                    "UPDATE bills SET createdByMemberId = paidByMemberId WHERE createdByMemberId IS NULL",
+                )
+                database.execSQL("ALTER TABLE members ADD COLUMN leftAt INTEGER")
+            }
+        }
+
         fun build(context: Context): SortMateDatabase =
             Room.databaseBuilder(
                 context.applicationContext,
                 SortMateDatabase::class.java,
                 DATABASE_NAME,
             )
-                .addMigrations(MIGRATION_1_2, migrateReceipts(context.filesDir))
+                .addMigrations(MIGRATION_1_2, migrateReceipts(context.filesDir), MIGRATION_3_4)
                 .build()
     }
 }

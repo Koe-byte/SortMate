@@ -91,6 +91,11 @@ abstract class SortMateDatabase : RoomDatabase() {
                 DATABASE_NAME,
             )
                 .addMigrations(MIGRATION_1_2, migrateReceipts(context.filesDir), MIGRATION_3_4)
+                // Room is a cache of the household data. If a build changes the
+                // schema without a matching migration, rebuilding the file is
+                // far better than crashing on launch and forcing a reinstall;
+                // the cloud sync repopulates it on the next start.
+                .fallbackToDestructiveMigration(dropAllTables = true)
                 .build()
     }
 }

@@ -283,6 +283,34 @@ class HouseholdRepository(
         snapshot.household.id
     }
 
+    /**
+     * Recovers the household when this phone lost its local session (app data
+     * cleared, database rebuilt, or an interrupted update) while Supabase still
+     * knows the signed-in member. Without this the user is sent back to
+     * onboarding even though their membership and history still exist.
+     */
+    suspend fun restoreSession(): Boolean {
+        if (!remote.isAvailable) return false
+        if (preferences.session.first().onboardingComplete) return false
+        val memberId = auth.ensureUserId() ?: return false
+        val snapshot = remote.findMyMembership() ?: return false
+        val me = snapshot.members.firstOrNull { it.id == memberId } ?: return false
+
+        database.withTransaction {
+            householdDao.upsert(snapshot.household)
+            memberDao.upsertAll(snapshot.members)
+            snapshot.bills.forEach { billDao.mergeRemote(it) }
+            snapshot.chores.forEach { choreDao.mergeRemote(it) }
+        }
+        preferences.saveOnboarding(
+            memberId = me.id,
+            householdId = snapshot.household.id,
+            displayName = me.name,
+            cloudBacked = true,
+        )
+        return true
+    }
+
     suspend fun updatePresence(status: PresenceStatus) {
         val current = preferences.session.first()
         val memberId = current.memberId ?: return

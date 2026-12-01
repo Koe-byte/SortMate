@@ -148,6 +148,13 @@ class AppContainer(private val context: Context) {
         notificationHelper.createChannels()
         ReminderScheduler.scheduleAll(appContext)
 
+        // A reinstall or cleared app data can leave the local session empty while
+        // Supabase still knows this device's member row. Restore it before the
+        // navigation loop settles so the user is not asked to join again.
+        applicationScope.launch {
+            householdRepository.restoreSession()
+        }
+
         // Fences are lost after a reboot, an app update, a force-stop or a
         // Play Services data reset. Restore them on every cold start instead
         // of waiting for the user to tap Refresh or reboot the phone.

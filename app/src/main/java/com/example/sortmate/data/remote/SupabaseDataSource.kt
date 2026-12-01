@@ -8,6 +8,7 @@ import com.example.sortmate.data.local.entity.MemberEntity
 import com.example.sortmate.domain.model.PresenceStatus
 import com.example.sortmate.domain.model.SplitType
 import io.github.jan.supabase.SupabaseClient
+import io.github.jan.supabase.auth.auth
 import io.github.jan.supabase.postgrest.from
 import io.github.jan.supabase.postgrest.query.Columns
 import io.github.jan.supabase.postgrest.postgrest
@@ -95,6 +96,25 @@ class SupabaseDataSource(
             supabase.postgrest.rpc("leave_household")
             true
         } ?: false
+
+    override suspend fun findMyMembership(): RemoteSnapshot? =
+        withClient("find membership") { supabase ->
+            val userId = supabase.auth.currentUserOrNull()?.id ?: return@withClient null
+            // Archived history rows keep auth_user_id null, so the unique active
+            // row for this device is the only match.
+            val member = supabase.from(TABLE_MEMBERS).select {
+                filter { eq("auth_user_id", userId) }
+                limit(1)
+            }.decodeSingleOrNull<MemberRow>() ?: return@withClient null
+
+            val household = fetchHousehold(member.householdId) ?: return@withClient null
+            RemoteSnapshot(
+                household = household,
+                members = fetchMembers(household.id),
+                bills = fetchBills(household.id),
+                chores = fetchChores(household.id),
+            )
+        }
 
     override suspend fun upsertHousehold(household: HouseholdEntity): Boolean =
         withClient("update household") { supabase ->

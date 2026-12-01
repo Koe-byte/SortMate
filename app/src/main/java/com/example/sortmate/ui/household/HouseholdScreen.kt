@@ -9,7 +9,9 @@ import android.os.Build
 import android.provider.Settings
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -23,6 +25,7 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.ContentCopy
@@ -35,6 +38,7 @@ import androidx.compose.material.icons.rounded.NotificationsActive
 import androidx.compose.material.icons.rounded.WifiOff
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.FilterChip
 import androidx.compose.material3.HorizontalDivider
@@ -47,6 +51,7 @@ import androidx.compose.material3.SnackbarHost
 import androidx.compose.material3.SnackbarHostState
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -59,9 +64,10 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.font.FontFamily
-import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
@@ -76,10 +82,17 @@ import com.example.sortmate.domain.model.PresenceStatus
 import com.example.sortmate.location.LocationAccess
 import com.example.sortmate.location.hasFineLocation
 import com.example.sortmate.ui.components.Avatar
+import com.example.sortmate.ui.components.BentoCard
+import com.example.sortmate.ui.components.EditorialPill
+import com.example.sortmate.ui.components.InfoBanner
 import com.example.sortmate.ui.components.PresencePill
 import com.example.sortmate.ui.components.ScreenHeader
 import com.example.sortmate.ui.components.SectionCard
 import com.example.sortmate.ui.components.SectionTitle
+import com.example.sortmate.ui.theme.BentoSpacing
+import com.example.sortmate.ui.theme.LocalEditorialTokens
+import com.example.sortmate.ui.theme.MonoMicroStyle
+import com.example.sortmate.ui.theme.MonoTabularStyle
 import kotlinx.coroutines.launch
 import java.util.Locale
 
@@ -90,6 +103,7 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
     val context = LocalContext.current
+    val tokens = LocalEditorialTokens.current
 
     var showRename by remember { mutableStateOf(false) }
     var showQuietHours by remember { mutableStateOf(false) }
@@ -135,11 +149,15 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
         viewModel.dismissMessage()
     }
 
-    Box(modifier = Modifier.fillMaxSize()) {
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tokens.canvas),
+    ) {
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
-            contentPadding = PaddingValues(bottom = 110.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+            contentPadding = PaddingValues(bottom = 112.dp),
+            verticalArrangement = Arrangement.spacedBy(BentoSpacing.GridGap),
         ) {
             item {
                 ScreenHeader(
@@ -149,40 +167,17 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
 
             if (!state.cloudAvailable) {
                 item {
-                    Row(
-                        modifier = Modifier
-                            .padding(horizontal = 20.dp)
-                            .fillMaxWidth()
-                            .background(
-                                MaterialTheme.colorScheme.secondary.copy(alpha = 0.10f),
-                                RoundedCornerShape(18.dp),
-                            )
-                            .padding(14.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                    ) {
-                        Icon(
-                            Icons.Rounded.WifiOff,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.secondary,
+                    Column(modifier = Modifier.padding(horizontal = BentoSpacing.ScreenHorizontal)) {
+                        InfoBanner(
+                            text = "Only on this phone. Create or join a shared household to see updates from your roommates.",
+                            icon = Icons.Rounded.WifiOff,
                         )
-                        Spacer(Modifier.width(10.dp))
-                        Column {
-                            Text(
-                                text = "Only on this phone",
-                                style = MaterialTheme.typography.titleMedium,
-                            )
-                            Text(
-                                text = "Create or join a shared household to see updates from your roommates.",
-                                style = MaterialTheme.typography.bodyMedium,
-                                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                            )
-                        }
                     }
                 }
             }
 
             item {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                Column(modifier = Modifier.padding(horizontal = BentoSpacing.ScreenHorizontal)) {
                     if (household != null) {
                         HouseholdCodeCard(
                             household = household,
@@ -201,19 +196,13 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
             }
 
             item {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                Column(modifier = Modifier.padding(horizontal = BentoSpacing.ScreenHorizontal)) {
                     SectionCard {
                         SectionTitle(
                             title = "Roommates",
-                            trailing = {
-                                Text(
-                                    text = "${state.members.size} total",
-                                    style = MaterialTheme.typography.labelMedium,
-                                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                                )
-                            },
+                            eyebrow = "${state.members.size} members",
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         state.members.forEachIndexed { index, member ->
                             MemberRow(
                                 member = member,
@@ -222,7 +211,7 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
                             if (index != state.members.lastIndex) {
                                 HorizontalDivider(
                                     modifier = Modifier.padding(vertical = 10.dp),
-                                    color = MaterialTheme.colorScheme.outline.copy(alpha = 0.25f),
+                                    color = tokens.hairline,
                                 )
                             }
                         }
@@ -231,7 +220,7 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
             }
 
             item {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                Column(modifier = Modifier.padding(horizontal = BentoSpacing.ScreenHorizontal)) {
                     LocationCard(
                         title = "Home location",
                         latitude = household?.homeLatitude,
@@ -250,8 +239,8 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
                                 pendingLocationTarget = GeofenceArea.HOME
                                 fineLocationLauncher.launch(
                                     arrayOf(
-                                        android.Manifest.permission.ACCESS_FINE_LOCATION,
-                                        android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION,
                                     ),
                                 )
                             }
@@ -262,7 +251,7 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
                         onRadiusChange = { viewModel.setGeofenceRadius(GeofenceArea.HOME, it) },
                     )
 
-                    Spacer(Modifier.height(14.dp))
+                    Spacer(Modifier.height(BentoSpacing.GridGap))
 
                     LocationCard(
                         title = "Campus location",
@@ -282,8 +271,8 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
                                 pendingLocationTarget = GeofenceArea.CAMPUS
                                 fineLocationLauncher.launch(
                                     arrayOf(
-                                        android.Manifest.permission.ACCESS_FINE_LOCATION,
-                                        android.Manifest.permission.ACCESS_COARSE_LOCATION,
+                                        Manifest.permission.ACCESS_FINE_LOCATION,
+                                        Manifest.permission.ACCESS_COARSE_LOCATION,
                                     ),
                                 )
                             }
@@ -306,7 +295,7 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
             }
 
             item {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                Column(modifier = Modifier.padding(horizontal = BentoSpacing.ScreenHorizontal)) {
                     QuietHoursCard(
                         household = household,
                         onEdit = { showQuietHours = true },
@@ -315,10 +304,10 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
             }
 
             item {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                Column(modifier = Modifier.padding(horizontal = BentoSpacing.ScreenHorizontal)) {
                     SectionCard {
-                        SectionTitle(title = "Notifications")
-                        Spacer(Modifier.height(4.dp))
+                        SectionTitle(title = "Notifications", eyebrow = "Channels")
+                        Spacer(Modifier.height(6.dp))
                         NotificationRow(
                             title = "Bill reminders",
                             subtitle = "Daily check at 8:00 AM",
@@ -356,30 +345,31 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
             }
 
             item {
-                Column(modifier = Modifier.padding(horizontal = 20.dp)) {
+                Column(modifier = Modifier.padding(horizontal = BentoSpacing.ScreenHorizontal)) {
                     SectionCard {
                         SectionTitle(title = "This phone")
                         Spacer(Modifier.height(4.dp))
                         Text(
                             text = "Resetting clears this phone. Bills and chores already shared with roommates stay in the household.",
                             style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.onSurfaceVariant,
+                            color = tokens.inkMuted,
                         )
-                        Spacer(Modifier.height(10.dp))
+                        Spacer(Modifier.height(12.dp))
                         OutlinedButton(
                             onClick = { showReset = true },
-                            shape = RoundedCornerShape(12.dp),
+                            shape = CircleShape,
+                            border = BorderStroke(1.dp, tokens.danger.copy(alpha = 0.5f)),
                         ) {
                             Icon(
                                 imageVector = Icons.Rounded.DeleteForever,
                                 contentDescription = null,
                                 modifier = Modifier.size(18.dp),
-                                tint = MaterialTheme.colorScheme.error,
+                                tint = tokens.danger,
                             )
                             Spacer(Modifier.width(8.dp))
                             Text(
                                 text = "Reset local data",
-                                color = MaterialTheme.colorScheme.error,
+                                color = tokens.danger,
                             )
                         }
                     }
@@ -421,6 +411,8 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
     if (showReset) {
         AlertDialog(
             onDismissRequest = { showReset = false },
+            containerColor = tokens.card,
+            shape = RoundedCornerShape(26.dp),
             title = { Text("Reset this phone?") },
             text = {
                 Text("This removes household data on this phone and takes you back to setup. Anything that hasn't been shared yet will be lost.")
@@ -432,11 +424,11 @@ fun HouseholdScreen(viewModel: HouseholdViewModel) {
                         viewModel.resetLocalData()
                     },
                 ) {
-                    Text("Reset", color = MaterialTheme.colorScheme.error)
+                    Text("Reset", color = tokens.danger)
                 }
             },
             dismissButton = {
-                TextButton(onClick = { showReset = false }) { Text("Cancel") }
+                TextButton(onClick = { showReset = false }) { Text("Cancel", color = tokens.inkMuted) }
             },
         )
     }
@@ -476,82 +468,77 @@ private fun HouseholdCodeCard(
     onCopy: () -> Unit,
     onRename: () -> Unit,
 ) {
-    Surface(
-        shape = RoundedCornerShape(26.dp),
-        color = MaterialTheme.colorScheme.primary,
-        modifier = Modifier.fillMaxWidth(),
-    ) {
-        Column(modifier = Modifier.padding(20.dp)) {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "HOUSEHOLD",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
-                        fontWeight = FontWeight.Bold,
-                    )
-                    Text(
-                        text = household.name,
-                        style = MaterialTheme.typography.headlineSmall,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Text(
-                        text = "$memberCount roommate${if (memberCount == 1) "" else "s"}",
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.8f),
-                    )
-                }
-                IconButton(onClick = onRename) {
-                    Icon(
-                        imageVector = Icons.Rounded.Edit,
-                        contentDescription = "Rename household",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                    )
-                }
+    val tokens = LocalEditorialTokens.current
+    BentoCard(darkHero = true, radius = BentoSpacing.HeroRadius) {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "HOUSEHOLD",
+                    style = MonoMicroStyle,
+                    color = tokens.onHeroMuted,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = household.name,
+                    style = MaterialTheme.typography.headlineSmall,
+                    color = tokens.onHero,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = "$memberCount roommate${if (memberCount == 1) "" else "s"}",
+                    style = MaterialTheme.typography.bodyMedium,
+                    color = tokens.onHeroMuted,
+                )
             }
+            IconButton(onClick = onRename) {
+                Icon(
+                    imageVector = Icons.Rounded.Edit,
+                    contentDescription = "Rename household",
+                    tint = tokens.onHero,
+                )
+            }
+        }
 
-            Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(16.dp))
 
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .background(
-                        MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.12f),
-                        RoundedCornerShape(16.dp),
-                    )
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = "JOIN CODE",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onPrimary.copy(alpha = 0.7f),
-                    )
-                    Text(
-                        text = household.joinCode,
-                        style = MaterialTheme.typography.titleLarge,
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .clip(RoundedCornerShape(18.dp))
+                .background(tokens.heroTile)
+                .clickable(onClick = onCopy)
+                .padding(horizontal = 16.dp, vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(modifier = Modifier.weight(1f)) {
+                Text(
+                    text = "JOIN CODE",
+                    style = MonoMicroStyle,
+                    color = tokens.onHeroMuted,
+                )
+                Spacer(Modifier.height(2.dp))
+                Text(
+                    text = household.joinCode,
+                    style = MaterialTheme.typography.headlineSmall.copy(
                         fontFamily = FontFamily.Monospace,
                         letterSpacing = 4.sp,
-                        color = MaterialTheme.colorScheme.onPrimary,
-                    )
-                }
-                IconButton(onClick = onCopy) {
-                    Icon(
-                        imageVector = Icons.Rounded.ContentCopy,
-                        contentDescription = "Copy join code",
-                        tint = MaterialTheme.colorScheme.onPrimary,
-                    )
-                }
+                    ),
+                    color = tokens.onHero,
+                )
             }
+            Icon(
+                imageVector = Icons.Rounded.ContentCopy,
+                contentDescription = "Copy join code",
+                tint = tokens.onHeroMuted,
+            )
         }
     }
 }
 
 @Composable
 private fun MemberRow(member: MemberEntity, isCurrent: Boolean) {
+    val tokens = LocalEditorialTokens.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
@@ -563,20 +550,21 @@ private fun MemberRow(member: MemberEntity, isCurrent: Boolean) {
                 Text(
                     text = member.name,
                     style = MaterialTheme.typography.titleMedium,
+                    color = tokens.ink,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
                 if (isCurrent) {
                     Spacer(Modifier.width(6.dp))
                     Surface(
-                        shape = RoundedCornerShape(6.dp),
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.12f),
+                        shape = CircleShape,
+                        color = tokens.pillActiveBg,
                     ) {
                         Text(
                             text = "YOU",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                            modifier = Modifier.padding(horizontal = 5.dp, vertical = 1.dp),
+                            style = MonoMicroStyle.copy(fontSize = 9.sp),
+                            color = tokens.pillActiveFg,
+                            modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
                         )
                     }
                 }
@@ -584,7 +572,7 @@ private fun MemberRow(member: MemberEntity, isCurrent: Boolean) {
             Text(
                 text = member.role,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = tokens.inkMuted,
             )
         }
         PresencePill(member.status)
@@ -611,6 +599,7 @@ private fun LocationCard(
 ) {
     val saved = latitude != null && longitude != null
     var editing by rememberSaveable(title) { mutableStateOf(false) }
+    val tokens = LocalEditorialTokens.current
     SectionCard {
         SectionTitle(
             title = title,
@@ -622,7 +611,7 @@ private fun LocationCard(
                         Icons.Rounded.LocationOff
                     },
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
+                    tint = tokens.ink,
                 )
             },
         )
@@ -721,38 +710,42 @@ private fun QuietHoursCard(
     household: HouseholdEntity?,
     onEdit: () -> Unit,
 ) {
+    val tokens = LocalEditorialTokens.current
     SectionCard {
         SectionTitle(
             title = "Quiet hours",
+            eyebrow = "Schedule",
             trailing = {
                 Icon(
                     imageVector = Icons.Rounded.NotificationsActive,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.primary,
-                    modifier = Modifier.size(20.dp),
+                    tint = tokens.ink,
+                    modifier = Modifier.size(19.dp),
                 )
             },
         )
-        Spacer(Modifier.height(6.dp))
+        Spacer(Modifier.height(8.dp))
         if (household == null) {
             Text(
                 text = "Set a household first.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = tokens.inkMuted,
             )
         } else {
             Text(
                 text = "${QuietHours.format(household.quietStartMinutes)} – " +
                     QuietHours.format(household.quietEndMinutes),
-                style = MaterialTheme.typography.titleLarge,
+                style = MaterialTheme.typography.headlineSmall,
+                color = tokens.ink,
             )
+            Spacer(Modifier.height(2.dp))
             Text(
                 text = "Lights out for noisy chores and calls. Crossing midnight is supported.",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = tokens.inkMuted,
             )
-            Spacer(Modifier.height(8.dp))
-            TextButton(onClick = onEdit) { Text("Edit quiet hours") }
+            Spacer(Modifier.height(12.dp))
+            EditorialPill(text = "Edit quiet hours", selected = false, onClick = onEdit)
         }
     }
 }
@@ -764,6 +757,7 @@ private fun NotificationRow(
     checked: Boolean,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val tokens = LocalEditorialTokens.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -771,14 +765,24 @@ private fun NotificationRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleMedium)
+            Text(text = title, style = MaterialTheme.typography.titleMedium, color = tokens.ink)
             Text(
                 text = subtitle,
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = tokens.inkMuted,
             )
         }
-        Switch(checked = checked, onCheckedChange = onCheckedChange)
+        Switch(
+            checked = checked,
+            onCheckedChange = onCheckedChange,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = tokens.pillActiveFg,
+                checkedTrackColor = tokens.pillActiveBg,
+                uncheckedThumbColor = tokens.inkMuted,
+                uncheckedTrackColor = tokens.cardMuted,
+                uncheckedBorderColor = tokens.hairline,
+            ),
+        )
     }
 }
 
@@ -788,10 +792,13 @@ private fun RenameHouseholdDialog(
     onDismiss: () -> Unit,
     onConfirm: (String) -> Unit,
 ) {
+    val tokens = LocalEditorialTokens.current
     var name by remember { mutableStateOf(initialName) }
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Rename household") },
+        containerColor = tokens.card,
+        shape = RoundedCornerShape(26.dp),
+        title = { Text("Rename household", color = tokens.ink) },
         text = {
             OutlinedTextField(
                 value = name,
@@ -806,10 +813,10 @@ private fun RenameHouseholdDialog(
             TextButton(
                 onClick = { onConfirm(name) },
                 enabled = name.isNotBlank(),
-            ) { Text("Save") }
+            ) { Text("Save", color = tokens.ink) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Cancel", color = tokens.inkMuted) }
         },
     )
 }
@@ -820,6 +827,7 @@ private fun QuietHoursDialog(
     onDismiss: () -> Unit,
     onConfirm: (startMinutes: Int, endMinutes: Int) -> Unit,
 ) {
+    val tokens = LocalEditorialTokens.current
     var startText by remember { mutableStateOf(formatForInput(household.quietStartMinutes)) }
     var endText by remember { mutableStateOf(formatForInput(household.quietEndMinutes)) }
     val start = parseTime(startText)
@@ -828,13 +836,15 @@ private fun QuietHoursDialog(
 
     AlertDialog(
         onDismissRequest = onDismiss,
-        title = { Text("Quiet hours") },
+        containerColor = tokens.card,
+        shape = RoundedCornerShape(26.dp),
+        title = { Text("Quiet hours", color = tokens.ink) },
         text = {
             Column {
                 Text(
                     text = "Use 24-hour time, for example 22:00 and 06:00.",
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.inkMuted,
                 )
                 Spacer(Modifier.height(12.dp))
                 Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -862,7 +872,7 @@ private fun QuietHoursDialog(
                     Text(
                         text = "Enter two different times in HH:mm format.",
                         style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.error,
+                        color = tokens.danger,
                     )
                 }
             }
@@ -873,10 +883,10 @@ private fun QuietHoursDialog(
                     if (start != null && end != null && start != end) onConfirm(start, end)
                 },
                 enabled = valid,
-            ) { Text("Save") }
+            ) { Text("Save", color = tokens.ink) }
         },
         dismissButton = {
-            TextButton(onClick = onDismiss) { Text("Cancel") }
+            TextButton(onClick = onDismiss) { Text("Cancel", color = tokens.inkMuted) }
         },
     )
 }

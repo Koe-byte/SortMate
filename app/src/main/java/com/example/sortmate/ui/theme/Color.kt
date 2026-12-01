@@ -2,18 +2,31 @@ package com.example.sortmate.ui.theme
 
 import androidx.compose.ui.graphics.Color
 
-val Teal = Color(0xFF0F766E)
-val TealDark = Color(0xFF0B3D38)
-val TealLight = Color(0xFF5EC8BC)
-val Coral = Color(0xFFF97316)
-val CoralSoft = Color(0xFFFFE3CC)
-val Sand = Color(0xFFFAF7F2)
-val SandDeep = Color(0xFFF1EADF)
-val Ink = Color(0xFF17211F)
-val InkMuted = Color(0xFF5D6B67)
-val Night = Color(0xFF081715)
-val NightElevated = Color(0xFF102522)
-val NightMuted = Color(0xFF9DB5AF)
-val Success = Color(0xFF2E7D5B)
-val Warning = Color(0xFFB45309)
-val Danger = Color(0xFFB3261E)
+// Light mode monochrome surfaces
+val CanvasLight = Color(0xFFF4F4F2)
+val CardLight = Color(0xFFFFFFFF)
+val CardMutedLight = Color(0xFFECECE9)
+val InkLight = Color(0xFF111111)
+val InkMutedLight = Color(0xFF71717A)
+val HairlineLight = Color(0xFFE4E4E7)
+
+// Dark mode obsidian surfaces
+val CanvasDark = Color(0xFF0D0D0D)
+val CardDark = Color(0xFF18181B)
+val CardMutedDark = Color(0xFF232327)
+val InkDark = Color(0xFFFAFAFA)
+val InkMutedDark = Color(0xFFA1A1AA)
+val HairlineDark = Color(0xFF27272A)
+
+// Solid pitch-black monolith tokens (used in both themes for anchor hero widgets)
+val HeroBlack = Color(0xFF111111)
+val HeroTileDark = Color(0xFF1A1A1D)
+val HeroBorderDark = Color(0xFF27272A)
+val HeroWhite = Color(0xFFFFFFFF)
+val HeroMuted = Color(0xFFA1A1AA)
+
+// Calibrated subtle semantic micro-tints (errors/alerts only)
+val DangerLight = Color(0xFF993333)
+val DangerDark = Color(0xFFF08A8A)
+val SuccessTintLight = Color(0xFF2F5E43)
+val SuccessTintDark = Color(0xFF7BC496)

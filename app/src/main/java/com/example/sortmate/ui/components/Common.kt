@@ -1,7 +1,9 @@
 package com.example.sortmate.ui.components
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -14,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -21,8 +24,6 @@ import androidx.compose.material.icons.automirrored.rounded.ArrowBack
 import androidx.compose.material.icons.rounded.CloudDone
 import androidx.compose.material.icons.rounded.CloudOff
 import androidx.compose.material.icons.rounded.Inbox
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
@@ -31,14 +32,19 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.sortmate.domain.model.PresenceStatus
+import com.example.sortmate.ui.theme.BentoSpacing
+import com.example.sortmate.ui.theme.LocalEditorialTokens
+import com.example.sortmate.ui.theme.MonoMicroStyle
 import com.example.sortmate.util.initials
-import kotlin.math.absoluteValue
 
 @Composable
 fun ScreenHeader(
@@ -48,10 +54,16 @@ fun ScreenHeader(
     onBack: (() -> Unit)? = null,
     actions: @Composable RowScope.() -> Unit = {},
 ) {
+    val tokens = LocalEditorialTokens.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(start = if (onBack == null) 20.dp else 8.dp, end = 12.dp, top = 8.dp, bottom = 8.dp),
+            .padding(
+                start = if (onBack == null) 20.dp else 8.dp,
+                end = 16.dp,
+                top = 10.dp,
+                bottom = 8.dp,
+            ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
         if (onBack != null) {
@@ -59,6 +71,7 @@ fun ScreenHeader(
                 Icon(
                     imageVector = Icons.AutoMirrored.Rounded.ArrowBack,
                     contentDescription = "Back",
+                    tint = tokens.ink,
                 )
             }
         }
@@ -66,22 +79,24 @@ fun ScreenHeader(
             if (eyebrow != null) {
                 Text(
                     text = eyebrow.uppercase(),
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
-                    fontWeight = FontWeight.Bold,
+                    style = MonoMicroStyle,
+                    color = tokens.inkMuted,
                 )
+                Spacer(Modifier.height(2.dp))
             }
             Text(
                 text = title,
-                style = MaterialTheme.typography.headlineMedium,
+                style = MaterialTheme.typography.displaySmall,
+                color = tokens.ink,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
             if (subtitle != null) {
+                Spacer(Modifier.height(2.dp))
                 Text(
                     text = subtitle,
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.inkMuted,
                     maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -92,37 +107,136 @@ fun ScreenHeader(
 }
 
 @Composable
-fun SectionCard(
+fun BentoCard(
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(18.dp),
+    darkHero: Boolean = false,
+    radius: Dp = BentoSpacing.CardRadius,
+    contentPadding: PaddingValues = PaddingValues(BentoSpacing.CardPadding),
+    onClick: (() -> Unit)? = null,
     content: @Composable ColumnScope.() -> Unit,
 ) {
-    Card(
-        modifier = modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(24.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.55f),
-        ),
+    val tokens = LocalEditorialTokens.current
+    val bg = if (darkHero) tokens.hero else tokens.card
+    val border = if (darkHero && tokens.isDark) {
+        BorderStroke(1.dp, tokens.heroBorder)
+    } else if (!darkHero && tokens.isDark) {
+        BorderStroke(1.dp, tokens.hairline)
+    } else {
+        null
+    }
+
+    Surface(
+        modifier = modifier
+            .fillMaxWidth()
+            .then(
+                if (onClick != null) {
+                    Modifier.clip(RoundedCornerShape(radius)).clickable(onClick = onClick)
+                } else {
+                    Modifier
+                },
+            ),
+        shape = RoundedCornerShape(radius),
+        color = bg,
+        border = border,
+        tonalElevation = 0.dp,
+        shadowElevation = 0.dp,
     ) {
         Column(modifier = Modifier.padding(contentPadding), content = content)
     }
 }
 
 @Composable
+fun SectionCard(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(BentoSpacing.CardPadding),
+    content: @Composable ColumnScope.() -> Unit,
+) {
+    BentoCard(
+        modifier = modifier,
+        contentPadding = contentPadding,
+        content = content,
+    )
+}
+
+@Composable
 fun SectionTitle(
     title: String,
+    eyebrow: String? = null,
     trailing: @Composable (() -> Unit)? = null,
 ) {
+    val tokens = LocalEditorialTokens.current
     Row(
         modifier = Modifier.fillMaxWidth(),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = title,
-            style = MaterialTheme.typography.titleMedium,
-            modifier = Modifier.weight(1f),
-        )
+        Column(modifier = Modifier.weight(1f)) {
+            if (eyebrow != null) {
+                Text(
+                    text = eyebrow.uppercase(),
+                    style = MonoMicroStyle,
+                    color = tokens.inkMuted,
+                )
+                Spacer(Modifier.height(2.dp))
+            }
+            Text(
+                text = title,
+                style = MaterialTheme.typography.titleLarge,
+                color = tokens.ink,
+            )
+        }
         if (trailing != null) trailing()
+    }
+}
+
+@Composable
+fun EditorialPill(
+    text: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onDarkSurface: Boolean = false,
+    onClick: (() -> Unit)? = null,
+    leading: (@Composable () -> Unit)? = null,
+) {
+    val tokens = LocalEditorialTokens.current
+    val bg = when {
+        onDarkSurface && selected -> tokens.onHero
+        onDarkSurface && !selected -> tokens.heroTile
+        selected -> tokens.pillActiveBg
+        else -> tokens.pillInactiveBg
+    }
+    val fg = when {
+        onDarkSurface && selected -> tokens.hero
+        onDarkSurface && !selected -> tokens.onHeroMuted
+        selected -> tokens.pillActiveFg
+        else -> tokens.pillInactiveFg
+    }
+    val border = if (onDarkSurface && !selected) BorderStroke(1.dp, tokens.heroBorder) else null
+
+    Surface(
+        modifier = modifier.then(
+            if (onClick != null) Modifier.clip(CircleShape).clickable(onClick = onClick) else Modifier,
+        ),
+        shape = CircleShape,
+        color = bg,
+        border = border,
+    ) {
+        Row(
+            modifier = Modifier.padding(horizontal = 14.dp, vertical = 9.dp),
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center,
+        ) {
+            if (leading != null) {
+                leading()
+                Spacer(Modifier.width(6.dp))
+            }
+            Text(
+                text = text,
+                style = MaterialTheme.typography.labelLarge,
+                color = fg,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
@@ -132,70 +246,68 @@ fun StatCard(
     value: String,
     icon: ImageVector,
     modifier: Modifier = Modifier,
-    accent: Color = MaterialTheme.colorScheme.primary,
+    accent: Color = LocalEditorialTokens.current.ink,
 ) {
-    Card(
+    val tokens = LocalEditorialTokens.current
+    BentoCard(
         modifier = modifier,
-        shape = RoundedCornerShape(22.dp),
-        colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surface,
-        ),
-        border = androidx.compose.foundation.BorderStroke(
-            1.dp,
-            MaterialTheme.colorScheme.outline.copy(alpha = 0.35f),
-        ),
+        radius = 22.dp,
+        contentPadding = PaddingValues(16.dp),
     ) {
-        Column(modifier = Modifier.padding(16.dp)) {
-            Box(
-                modifier = Modifier
-                    .size(34.dp)
-                    .background(accent.copy(alpha = 0.14f), RoundedCornerShape(11.dp)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(19.dp))
-            }
-            Spacer(Modifier.height(12.dp))
-            Text(
-                text = value,
-                style = MaterialTheme.typography.titleLarge,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = label,
-                style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
-                maxLines = 2,
-            )
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .background(tokens.cardMuted, CircleShape),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(icon, contentDescription = null, tint = accent, modifier = Modifier.size(17.dp))
         }
+        Spacer(Modifier.height(12.dp))
+        Text(
+            text = value,
+            style = MaterialTheme.typography.headlineSmall,
+            color = tokens.ink,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = label.uppercase(),
+            style = MonoMicroStyle,
+            color = tokens.inkMuted,
+            maxLines = 2,
+        )
     }
 }
 
 @Composable
 fun PresencePill(status: PresenceStatus) {
-    val color = when (status) {
-        PresenceStatus.HOME -> MaterialTheme.colorScheme.primary
-        PresenceStatus.CAMPUS -> MaterialTheme.colorScheme.tertiary
-        PresenceStatus.AWAY -> MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val tokens = LocalEditorialTokens.current
+    val active = status == PresenceStatus.HOME
     Surface(
         shape = CircleShape,
-        color = color.copy(alpha = 0.13f),
+        color = if (active) tokens.pillActiveBg else tokens.cardMuted,
     ) {
         Row(
             modifier = Modifier.padding(horizontal = 10.dp, vertical = 5.dp),
             verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(5.dp),
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
         ) {
             Box(
                 modifier = Modifier
-                    .size(7.dp)
-                    .background(color, CircleShape),
+                    .size(6.dp)
+                    .background(
+                        when (status) {
+                            PresenceStatus.HOME -> tokens.pillActiveFg
+                            PresenceStatus.CAMPUS -> tokens.ink
+                            PresenceStatus.AWAY -> tokens.inkMuted
+                        },
+                        CircleShape,
+                    ),
             )
             Text(
-                text = status.label,
-                style = MaterialTheme.typography.labelMedium,
-                color = color,
+                text = status.label.uppercase(),
+                style = MonoMicroStyle,
+                color = if (active) tokens.pillActiveFg else tokens.ink,
                 fontWeight = FontWeight.SemiBold,
             )
         }
@@ -208,40 +320,37 @@ fun Avatar(
     status: PresenceStatus? = null,
     size: Int = 42,
 ) {
-    val palette = listOf(
-        MaterialTheme.colorScheme.primary,
-        MaterialTheme.colorScheme.secondary,
-        MaterialTheme.colorScheme.tertiary,
-        Color(0xFF6D5BD0),
-        Color(0xFFB45309),
-    )
-    val color = palette[name.hashCode().absoluteValue % palette.size]
+    val tokens = LocalEditorialTokens.current
+    val isHome = status == PresenceStatus.HOME
     Box(modifier = Modifier.size(size.dp)) {
         Box(
             modifier = Modifier
                 .size(size.dp)
-                .background(color.copy(alpha = 0.16f), CircleShape)
-                .border(1.dp, color.copy(alpha = 0.35f), CircleShape),
+                .background(
+                    if (isHome) tokens.pillActiveBg else tokens.cardMuted,
+                    CircleShape,
+                )
+                .border(1.dp, tokens.hairline, CircleShape),
             contentAlignment = Alignment.Center,
         ) {
             Text(
                 text = initials(name),
-                color = color,
+                color = if (isHome) tokens.pillActiveFg else tokens.ink,
                 style = MaterialTheme.typography.labelLarge,
                 fontWeight = FontWeight.Bold,
             )
         }
         if (status != null) {
             val dotColor = when (status) {
-                PresenceStatus.HOME -> MaterialTheme.colorScheme.primary
-                PresenceStatus.CAMPUS -> MaterialTheme.colorScheme.tertiary
-                PresenceStatus.AWAY -> MaterialTheme.colorScheme.outline
+                PresenceStatus.HOME -> tokens.ink
+                PresenceStatus.CAMPUS -> tokens.inkMuted
+                PresenceStatus.AWAY -> tokens.hairline
             }
             Box(
                 modifier = Modifier
                     .align(Alignment.BottomEnd)
                     .size(12.dp)
-                    .background(MaterialTheme.colorScheme.surface, CircleShape)
+                    .background(tokens.card, CircleShape)
                     .padding(2.dp)
                     .background(dotColor, CircleShape),
             )
@@ -251,11 +360,7 @@ fun Avatar(
 
 @Composable
 fun SyncBadge(isSynced: Boolean) {
-    val color = if (isSynced) {
-        MaterialTheme.colorScheme.primary
-    } else {
-        MaterialTheme.colorScheme.onSurfaceVariant
-    }
+    val tokens = LocalEditorialTokens.current
     Row(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(4.dp),
@@ -263,13 +368,13 @@ fun SyncBadge(isSynced: Boolean) {
         Icon(
             imageVector = if (isSynced) Icons.Rounded.CloudDone else Icons.Rounded.CloudOff,
             contentDescription = null,
-            tint = color,
+            tint = if (isSynced) tokens.ink else tokens.inkMuted,
             modifier = Modifier.size(14.dp),
         )
         Text(
-            text = if (isSynced) "Synced" else "Local",
-            style = MaterialTheme.typography.labelMedium,
-            color = color,
+            text = if (isSynced) "SYNCED" else "LOCAL",
+            style = MonoMicroStyle,
+            color = if (isSynced) tokens.ink else tokens.inkMuted,
         )
     }
 }
@@ -281,40 +386,40 @@ fun EmptyState(
     icon: ImageVector = Icons.Rounded.Inbox,
     action: (@Composable () -> Unit)? = null,
 ) {
-    Column(
-        modifier = Modifier
-            .fillMaxWidth()
-            .padding(horizontal = 24.dp, vertical = 40.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
+    val tokens = LocalEditorialTokens.current
+    BentoCard(
+        contentPadding = PaddingValues(horizontal = 24.dp, vertical = 32.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(64.dp)
-                .background(
-                    MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                    RoundedCornerShape(20.dp),
-                ),
-            contentAlignment = Alignment.Center,
+        Column(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalAlignment = Alignment.CenterHorizontally,
         ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = MaterialTheme.colorScheme.primary,
-                modifier = Modifier.size(30.dp),
+            Box(
+                modifier = Modifier
+                    .size(56.dp)
+                    .background(tokens.cardMuted, CircleShape),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = icon,
+                    contentDescription = null,
+                    tint = tokens.ink,
+                    modifier = Modifier.size(26.dp),
+                )
+            }
+            Spacer(Modifier.height(14.dp))
+            Text(title, style = MaterialTheme.typography.titleLarge, color = tokens.ink)
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = body,
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.inkMuted,
+                textAlign = TextAlign.Center,
             )
-        }
-        Spacer(Modifier.height(16.dp))
-        Text(title, style = MaterialTheme.typography.titleMedium)
-        Spacer(Modifier.height(6.dp))
-        Text(
-            text = body,
-            style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-            textAlign = androidx.compose.ui.text.style.TextAlign.Center,
-        )
-        if (action != null) {
-            Spacer(Modifier.height(16.dp))
-            action()
+            if (action != null) {
+                Spacer(Modifier.height(14.dp))
+                action()
+            }
         }
     }
 }
@@ -323,13 +428,15 @@ fun EmptyState(
 fun InfoBanner(
     text: String,
     icon: ImageVector? = null,
-    tint: Color = MaterialTheme.colorScheme.primary,
+    tint: Color = LocalEditorialTokens.current.ink,
 ) {
+    val tokens = LocalEditorialTokens.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(tint.copy(alpha = 0.09f), RoundedCornerShape(16.dp))
-            .padding(horizontal = 14.dp, vertical = 11.dp),
+            .background(tokens.card, RoundedCornerShape(20.dp))
+            .border(1.dp, tokens.hairline, RoundedCornerShape(20.dp))
+            .padding(horizontal = 16.dp, vertical = 12.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(10.dp),
     ) {
@@ -339,7 +446,7 @@ fun InfoBanner(
         Text(
             text = text,
             style = MaterialTheme.typography.bodyMedium,
-            color = MaterialTheme.colorScheme.onSurface,
+            color = tokens.ink,
             modifier = Modifier.weight(1f),
         )
     }
@@ -351,12 +458,13 @@ fun LabelValue(
     value: String,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = LocalEditorialTokens.current
     Column(modifier = modifier) {
         Text(
-            text = label,
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = label.uppercase(),
+            style = MonoMicroStyle,
+            color = tokens.inkMuted,
         )
-        Text(text = value, style = MaterialTheme.typography.titleMedium)
+        Text(text = value, style = MaterialTheme.typography.titleMedium, color = tokens.ink)
     }
 }

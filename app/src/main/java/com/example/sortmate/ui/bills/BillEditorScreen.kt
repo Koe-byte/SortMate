@@ -1,6 +1,7 @@
 package com.example.sortmate.ui.bills
 
 import android.graphics.BitmapFactory
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.horizontalScroll
@@ -17,21 +18,25 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.CameraAlt
 import androidx.compose.material.icons.rounded.CheckCircle
 import androidx.compose.material.icons.rounded.ErrorOutline
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material3.Button
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.FilterChip
+import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LinearProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.produceState
@@ -50,11 +55,16 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import androidx.compose.foundation.text.KeyboardOptions
+import com.example.sortmate.ui.components.BentoCard
+import com.example.sortmate.ui.components.EditorialPill
 import com.example.sortmate.ui.components.InfoBanner
 import com.example.sortmate.ui.components.ScreenHeader
 import com.example.sortmate.ui.components.SectionCard
 import com.example.sortmate.ui.components.SectionTitle
+import com.example.sortmate.ui.theme.BentoSpacing
+import com.example.sortmate.ui.theme.LocalEditorialTokens
+import com.example.sortmate.ui.theme.MonoMicroStyle
+import com.example.sortmate.ui.theme.MonoTabularStyle
 import com.example.sortmate.util.formatPeso
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.Dispatchers
@@ -67,6 +77,15 @@ fun BillEditorScreen(
     onBack: () -> Unit,
 ) {
     var showScanner by remember { mutableStateOf(false) }
+    val tokens = LocalEditorialTokens.current
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = tokens.ink,
+        unfocusedBorderColor = tokens.hairline,
+        focusedLabelColor = tokens.ink,
+        unfocusedLabelColor = tokens.inkMuted,
+        cursorColor = tokens.ink,
+    )
 
     LaunchedEffect(state.saved) {
         if (state.saved) {
@@ -78,6 +97,7 @@ fun BillEditorScreen(
     Column(
         modifier = Modifier
             .fillMaxSize()
+            .background(tokens.canvas)
             .verticalScroll(rememberScrollState())
             .imePadding(),
     ) {
@@ -89,14 +109,14 @@ fun BillEditorScreen(
         Column(
             modifier = Modifier
                 .fillMaxWidth()
-                .padding(start = 20.dp, end = 20.dp, bottom = 40.dp),
-            verticalArrangement = Arrangement.spacedBy(14.dp),
+                .padding(start = BentoSpacing.ScreenHorizontal, end = BentoSpacing.ScreenHorizontal, bottom = 40.dp),
+            verticalArrangement = Arrangement.spacedBy(BentoSpacing.GridGap),
         ) {
             if (state.error != null) {
                 InfoBanner(
                     text = state.error.orEmpty(),
                     icon = Icons.Rounded.ErrorOutline,
-                    tint = MaterialTheme.colorScheme.error,
+                    tint = tokens.danger,
                 )
             }
 
@@ -108,14 +128,15 @@ fun BillEditorScreen(
 
             SectionCard {
                 SectionTitle(title = "Bill details")
-                Spacer(Modifier.height(10.dp))
+                Spacer(Modifier.height(12.dp))
                 OutlinedTextField(
                     value = state.title,
                     onValueChange = viewModel::setTitle,
                     label = { Text("Title") },
                     placeholder = { Text("e.g. Weekly groceries") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(10.dp))
@@ -125,7 +146,8 @@ fun BillEditorScreen(
                     label = { Text("Merchant (optional)") },
                     placeholder = { Text("e.g. Puregold") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                 )
                 Spacer(Modifier.height(10.dp))
@@ -136,11 +158,13 @@ fun BillEditorScreen(
                     placeholder = { Text("0.00") },
                     prefix = { Text("₱") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = fieldColors,
                     keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Decimal),
                     modifier = Modifier.fillMaxWidth(),
                 )
                 if (state.ocrResult?.totalCents != null) {
+                    Spacer(Modifier.height(8.dp))
                     Text(
                         text = "Check the amount against your receipt.",
                         style = MaterialTheme.typography.labelMedium,
@@ -152,7 +176,7 @@ fun BillEditorScreen(
 
             SectionCard {
                 SectionTitle(title = "Paid by")
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 Row(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -160,17 +184,17 @@ fun BillEditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     state.members.forEach { member ->
-                        FilterChip(
+                        EditorialPill(
+                            text = member.name.substringBefore(' '),
                             selected = state.paidByMemberId == member.id,
                             onClick = { viewModel.setPaidBy(member.id) },
-                            label = { Text(member.name.substringBefore(' ')) },
                         )
                     }
                 }
 
                 Spacer(Modifier.height(16.dp))
                 SectionTitle(title = "Due")
-                Spacer(Modifier.height(8.dp))
+                Spacer(Modifier.height(10.dp))
                 var dueChoice by remember { mutableIntStateOf(2) }
                 val dueOptions = listOf(
                     0L to "Today",
@@ -185,33 +209,32 @@ fun BillEditorScreen(
                     horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     dueOptions.forEachIndexed { index, option ->
-                        FilterChip(
+                        EditorialPill(
+                            text = option.second,
                             selected = dueChoice == index,
                             onClick = {
                                 dueChoice = index
                                 viewModel.setDueInDays(option.first)
                             },
-                            label = { Text(option.second) },
                         )
                     }
                 }
             }
 
-            SectionCard {
-                SectionTitle(
-                    title = "Split preview",
-                    trailing = {
-                        Text(
-                            text = "EQUAL",
-                            style = MaterialTheme.typography.labelMedium,
-                            color = MaterialTheme.colorScheme.primary,
-                        )
-                    },
-                )
+            BentoCard(darkHero = true, radius = BentoSpacing.HeroRadius) {
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    horizontalArrangement = Arrangement.SpaceBetween,
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text("SPLIT PREVIEW", style = MonoMicroStyle, color = tokens.onHeroMuted)
+                    Text("EQUAL", style = MonoMicroStyle, color = tokens.onHero)
+                }
                 Spacer(Modifier.height(8.dp))
                 Text(
                     text = state.totalCents?.let(::formatPeso) ?: "₱0.00",
-                    style = MaterialTheme.typography.headlineSmall,
+                    style = MaterialTheme.typography.displaySmall,
+                    color = tokens.onHero,
                 )
                 Text(
                     text = if (state.splitCount > 1) {
@@ -221,25 +244,30 @@ fun BillEditorScreen(
                         "Add a roommate to split this bill."
                     },
                     style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.onHeroMuted,
                 )
+                Spacer(Modifier.height(14.dp))
+                HorizontalDivider(color = tokens.heroBorder)
+                Spacer(Modifier.height(10.dp))
                 state.members.forEach { member ->
                     Row(
                         modifier = Modifier
                             .fillMaxWidth()
-                            .padding(top = 6.dp),
+                            .padding(vertical = 4.dp),
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
                         Text(
                             text = member.name,
                             style = MaterialTheme.typography.bodyMedium,
+                            color = tokens.onHero,
                             modifier = Modifier.weight(1f),
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis,
                         )
                         Text(
                             text = formatPeso(state.totalCents?.div(state.splitCount) ?: 0L),
-                            style = MaterialTheme.typography.labelLarge,
+                            style = MonoTabularStyle,
+                            color = tokens.onHero,
                         )
                     }
                 }
@@ -248,7 +276,11 @@ fun BillEditorScreen(
             Button(
                 onClick = viewModel::save,
                 enabled = !state.isSaving && !state.isProcessing && !state.saved && state.household != null,
-                shape = RoundedCornerShape(14.dp),
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = tokens.pillActiveBg,
+                    contentColor = tokens.pillActiveFg,
+                ),
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(54.dp),
@@ -263,7 +295,7 @@ fun BillEditorScreen(
                         CircularProgressIndicator(
                             modifier = Modifier.size(20.dp),
                             strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
+                            color = tokens.pillActiveFg,
                         )
                         Spacer(Modifier.width(8.dp))
                         Text("Saving…")
@@ -296,6 +328,7 @@ private fun ReceiptScanCard(
     onScan: () -> Unit,
     onRemove: () -> Unit,
 ) {
+    val tokens = LocalEditorialTokens.current
     val bitmap by produceState<android.graphics.Bitmap?>(null, state.receiptPath) {
         value = withContext(Dispatchers.IO) {
             state.receiptPath?.let { BitmapFactory.decodeFile(it, BitmapFactory.Options().apply { inSampleSize = 4 }) }
@@ -305,6 +338,7 @@ private fun ReceiptScanCard(
     SectionCard {
         SectionTitle(
             title = "Receipt",
+
             trailing = {
                 Text(
                     text = when {
@@ -312,8 +346,8 @@ private fun ReceiptScanCard(
                         state.receiptPath != null -> "ATTACHED"
                         else -> "OPTIONAL"
                     },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.primary,
+                    style = MonoMicroStyle,
+                    color = tokens.ink,
                 )
             },
         )
@@ -328,7 +362,7 @@ private fun ReceiptScanCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(170.dp)
-                    .clip(RoundedCornerShape(16.dp)),
+                    .clip(RoundedCornerShape(18.dp)),
             )
         } else {
             Spacer(Modifier.height(10.dp))
@@ -336,22 +370,22 @@ private fun ReceiptScanCard(
                 modifier = Modifier
                     .fillMaxWidth()
                     .height(110.dp)
-                    .clip(RoundedCornerShape(16.dp))
-                    .background(MaterialTheme.colorScheme.primary.copy(alpha = 0.07f)),
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(tokens.canvas),
                 contentAlignment = Alignment.Center,
             ) {
                 Column(horizontalAlignment = Alignment.CenterHorizontally) {
                     Icon(
                         imageVector = Icons.AutoMirrored.Rounded.ReceiptLong,
                         contentDescription = null,
-                        tint = MaterialTheme.colorScheme.primary,
-                        modifier = Modifier.size(30.dp),
+                        tint = tokens.ink,
+                        modifier = Modifier.size(28.dp),
                     )
                     Spacer(Modifier.height(4.dp))
                     Text(
-                        text = "No receipt attached",
-                        style = MaterialTheme.typography.labelMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        text = "NO RECEIPT ATTACHED",
+                        style = MonoMicroStyle,
+                        color = tokens.inkMuted,
                     )
                 }
             }
@@ -359,12 +393,16 @@ private fun ReceiptScanCard(
 
         if (state.isProcessing) {
             Spacer(Modifier.height(12.dp))
-            LinearProgressIndicator(modifier = Modifier.fillMaxWidth())
+            LinearProgressIndicator(
+                modifier = Modifier.fillMaxWidth(),
+                color = tokens.ink,
+                trackColor = tokens.hairline,
+            )
             Spacer(Modifier.height(6.dp))
             Text(
                 text = "Reading the receipt…",
                 style = MaterialTheme.typography.bodyMedium,
-                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                color = tokens.inkMuted,
             )
         }
 
@@ -382,12 +420,14 @@ private fun ReceiptScanCard(
         OutlinedButton(
             onClick = onScan,
             enabled = !state.isProcessing && !state.isSaving && !state.saved,
-            shape = RoundedCornerShape(12.dp),
+            shape = CircleShape,
+            border = BorderStroke(1.dp, tokens.hairline),
             modifier = Modifier.fillMaxWidth(),
         ) {
             Icon(
                 imageVector = Icons.Rounded.CameraAlt,
                 contentDescription = null,
+                tint = tokens.ink,
                 modifier = Modifier.size(18.dp),
             )
             Spacer(Modifier.width(8.dp))

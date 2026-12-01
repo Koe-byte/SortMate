@@ -22,7 +22,7 @@ fun formatPesoShort(cents: Long): String {
 
 fun formatDueDate(epochMillis: Long?): String {
     if (epochMillis == null) return "No due date"
-    val date = Instant.ofEpochMilli(epochMillis).atZone(ZoneId.systemDefault()).toLocalDate()
+    val date = epochMillis.asLocalDate()
     val today = LocalDate.now()
     return when {
         date.isBefore(today) -> "Overdue · ${dateFormatter.format(date)}"
@@ -47,3 +47,5 @@ fun initials(name: String): String =
 
 fun normalizedJoinCode(value: String): String =
     value.uppercase(Locale.US).filter(Char::isLetterOrDigit).take(6)
+
+internal fun Long.asLocalDate(): LocalDate = Instant.ofEpochMilli(this).atZone(ZoneId.systemDefault()).toLocalDate()

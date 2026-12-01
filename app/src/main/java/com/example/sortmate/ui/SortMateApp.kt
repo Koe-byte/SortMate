@@ -5,22 +5,33 @@ import android.content.pm.PackageManager
 import android.os.Build
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material.icons.rounded.Checklist
 import androidx.compose.material.icons.rounded.DocumentScanner
 import androidx.compose.material.icons.rounded.Groups
 import androidx.compose.material.icons.rounded.Home
-import androidx.compose.material.icons.automirrored.rounded.ReceiptLong
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExtendedFloatingActionButton
+import androidx.compose.material3.FloatingActionButtonDefaults
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
 import androidx.compose.material3.Scaffold
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -31,8 +42,11 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.viewmodel.compose.viewModel
@@ -55,6 +69,7 @@ import com.example.sortmate.ui.household.HouseholdScreen
 import com.example.sortmate.ui.household.HouseholdViewModel
 import com.example.sortmate.ui.onboarding.OnboardingScreen
 import com.example.sortmate.ui.onboarding.OnboardingViewModel
+import com.example.sortmate.ui.theme.LocalEditorialTokens
 import com.example.sortmate.ui.theme.SortMateTheme
 
 object SortMateRoutes {
@@ -104,13 +119,20 @@ fun SortMateApp(container: AppContainer) {
 
 @Composable
 private fun SplashScreen() {
-    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-        CircularProgressIndicator(color = MaterialTheme.colorScheme.primary)
+    val tokens = LocalEditorialTokens.current
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .background(tokens.canvas),
+        contentAlignment = Alignment.Center,
+    ) {
+        CircularProgressIndicator(color = tokens.ink)
     }
 }
 
 @Composable
 private fun MainApp(container: AppContainer) {
+    val tokens = LocalEditorialTokens.current
     val navController = rememberNavController()
     val backStackEntry by navController.currentBackStackEntryAsState()
     val currentDestination = backStackEntry?.destination
@@ -122,25 +144,74 @@ private fun MainApp(container: AppContainer) {
     NotificationPermissionEffect()
 
     Scaffold(
+        containerColor = tokens.canvas,
         bottomBar = {
             if (showBottomBar) {
-                NavigationBar {
-                    bottomDestinations.forEach { destination ->
-                        val selected = currentDestination?.hierarchy?.any {
-                            it.route == destination.route
-                        } == true
-                        NavigationBarItem(
-                            selected = selected,
-                            onClick = {
-                                navController.navigate(destination.route) {
-                                    popUpTo(navController.graph.startDestinationId) { saveState = true }
-                                    launchSingleTop = true
-                                    restoreState = true
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .navigationBarsPadding()
+                        .padding(horizontal = 16.dp, vertical = 10.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Surface(
+                        shape = CircleShape,
+                        color = tokens.card,
+                        border = BorderStroke(1.dp, tokens.hairline),
+                        tonalElevation = 0.dp,
+                        shadowElevation = 2.dp,
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(horizontal = 6.dp, vertical = 6.dp),
+                            horizontalArrangement = Arrangement.SpaceBetween,
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            bottomDestinations.forEach { destination ->
+                                val selected = currentDestination?.hierarchy?.any {
+                                    it.route == destination.route
+                                } == true
+                                Row(
+                                    modifier = Modifier
+                                        .clip(CircleShape)
+                                        .background(
+                                            if (selected) tokens.pillActiveBg else Color.Transparent,
+                                        )
+                                        .clickable {
+                                            navController.navigate(destination.route) {
+                                                popUpTo(navController.graph.startDestinationId) {
+                                                    saveState = true
+                                                }
+                                                launchSingleTop = true
+                                                restoreState = true
+                                            }
+                                        }
+                                        .padding(
+                                            horizontal = if (selected) 16.dp else 12.dp,
+                                            vertical = 10.dp,
+                                        ),
+                                    verticalAlignment = Alignment.CenterVertically,
+                                ) {
+                                    Icon(
+                                        imageVector = destination.icon,
+                                        contentDescription = destination.label,
+                                        tint = if (selected) tokens.pillActiveFg else tokens.inkMuted,
+                                        modifier = Modifier.size(19.dp),
+                                    )
+                                    if (selected) {
+                                        Spacer(Modifier.width(6.dp))
+                                        Text(
+                                            text = destination.label,
+                                            style = MaterialTheme.typography.labelLarge,
+                                            color = tokens.pillActiveFg,
+                                            maxLines = 1,
+                                        )
+                                    }
                                 }
-                            },
-                            icon = { Icon(destination.icon, contentDescription = destination.label) },
-                            label = { Text(destination.label) },
-                        )
+                            }
+                        }
                     }
                 }
             }
@@ -149,6 +220,13 @@ private fun MainApp(container: AppContainer) {
             if (showScanAction) {
                 ExtendedFloatingActionButton(
                     onClick = { navController.navigate(SortMateRoutes.BILL_EDITOR) },
+                    shape = CircleShape,
+                    containerColor = tokens.pillActiveBg,
+                    contentColor = tokens.pillActiveFg,
+                    elevation = FloatingActionButtonDefaults.elevation(
+                        defaultElevation = 2.dp,
+                        pressedElevation = 4.dp,
+                    ),
                     icon = { Icon(Icons.Rounded.DocumentScanner, contentDescription = null) },
                     text = { Text("Scan bill") },
                 )

@@ -1,5 +1,6 @@
 package com.example.sortmate.ui.onboarding
 
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -22,18 +23,18 @@ import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Bolt
 import androidx.compose.material.icons.rounded.ErrorOutline
 import androidx.compose.material.icons.rounded.Groups
-import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.rounded.Warehouse
 import androidx.compose.material3.Button
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
+import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -42,8 +43,8 @@ import androidx.compose.runtime.getValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalFocusManager
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
@@ -51,249 +52,258 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.sortmate.ui.components.BentoCard
+import com.example.sortmate.ui.theme.BentoSpacing
+import com.example.sortmate.ui.theme.LocalEditorialTokens
+import com.example.sortmate.ui.theme.MonoMicroStyle
 
 @Composable
 fun OnboardingScreen(viewModel: OnboardingViewModel) {
     val state by viewModel.state.collectAsStateWithLifecycle()
     val focusManager = LocalFocusManager.current
+    val tokens = LocalEditorialTokens.current
+
+    val fieldColors = OutlinedTextFieldDefaults.colors(
+        focusedBorderColor = tokens.ink,
+        unfocusedBorderColor = tokens.hairline,
+        focusedLabelColor = tokens.ink,
+        unfocusedLabelColor = tokens.inkMuted,
+        cursorColor = tokens.ink,
+    )
 
     Column(
         modifier = Modifier
             .fillMaxSize()
-            .background(
-                Brush.verticalGradient(
-                    listOf(
-                        MaterialTheme.colorScheme.primary.copy(alpha = 0.10f),
-                        MaterialTheme.colorScheme.background,
-                        MaterialTheme.colorScheme.background,
-                    ),
-                ),
-            )
+            .background(tokens.canvas)
             .safeDrawingPadding()
             .verticalScroll(rememberScrollState())
             .imePadding()
-            .padding(horizontal = 24.dp, vertical = 20.dp),
+            .padding(horizontal = 20.dp, vertical = 20.dp),
     ) {
-        Spacer(Modifier.height(16.dp))
+        Spacer(Modifier.height(10.dp))
 
         Row(verticalAlignment = Alignment.CenterVertically) {
             Box(
                 modifier = Modifier
-                    .size(52.dp)
-                    .background(MaterialTheme.colorScheme.primary, RoundedCornerShape(16.dp)),
+                    .size(48.dp)
+                    .background(tokens.hero, RoundedCornerShape(16.dp)),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Warehouse,
                     contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onPrimary,
-                    modifier = Modifier.size(28.dp),
+                    tint = tokens.onHero,
+                    modifier = Modifier.size(24.dp),
                 )
             }
-            Spacer(Modifier.width(14.dp))
+            Spacer(Modifier.width(12.dp))
             Column {
+                Text(
+                    text = "00 // ONBOARDING",
+                    style = MonoMicroStyle,
+                    color = tokens.inkMuted,
+                )
                 Text(
                     text = "SortMate",
                     style = MaterialTheme.typography.displaySmall,
-                    color = MaterialTheme.colorScheme.onBackground,
-                )
-                Text(
-                    text = "Student housemate & academic manager",
-                    style = MaterialTheme.typography.bodyMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    color = tokens.ink,
                 )
             }
         }
 
-        Spacer(Modifier.height(28.dp))
+        Spacer(Modifier.height(22.dp))
 
-        Text(
-            text = "One household,\none shared rhythm.",
-            style = MaterialTheme.typography.headlineMedium,
-        )
-        Spacer(Modifier.height(8.dp))
-        Text(
-            text = "Split receipts, trade chores, and keep quiet hours in sync with the people you live with.",
-            style = MaterialTheme.typography.bodyLarge,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
-        )
+        BentoCard(darkHero = true, radius = BentoSpacing.HeroRadius) {
+            Text(
+                text = "HOUSEHOLD OPERATING SYSTEM",
+                style = MonoMicroStyle,
+                color = tokens.onHeroMuted,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "One household,\none shared rhythm.",
+                style = MaterialTheme.typography.headlineMedium,
+                color = tokens.onHero,
+            )
+            Spacer(Modifier.height(6.dp))
+            Text(
+                text = "Split receipts, trade chores, and keep quiet hours in sync with the people you live with.",
+                style = MaterialTheme.typography.bodyMedium,
+                color = tokens.onHeroMuted,
+            )
+        }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(14.dp))
 
-        Card(
-            shape = RoundedCornerShape(26.dp),
-            colors = CardDefaults.cardColors(
-                containerColor = MaterialTheme.colorScheme.surface,
-            ),
-            elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-            modifier = Modifier.fillMaxWidth(),
-        ) {
-            Column(modifier = Modifier.padding(20.dp)) {
-                ModeSwitcher(
-                    selected = state.mode,
-                    onSelect = viewModel::setMode,
-                )
+        BentoCard(radius = BentoSpacing.HeroRadius) {
+            ModeSwitcher(
+                selected = state.mode,
+                onSelect = viewModel::setMode,
+            )
 
-                Spacer(Modifier.height(20.dp))
+            Spacer(Modifier.height(18.dp))
 
+            OutlinedTextField(
+                value = state.displayName,
+                onValueChange = viewModel::setDisplayName,
+                label = { Text("Your name") },
+                placeholder = { Text("e.g. Nash") },
+                singleLine = true,
+                shape = RoundedCornerShape(16.dp),
+                colors = fieldColors,
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(
+                    capitalization = KeyboardCapitalization.Words,
+                    imeAction = ImeAction.Next,
+                ),
+            )
+
+            Spacer(Modifier.height(12.dp))
+
+            if (state.mode == OnboardingMode.CREATE) {
                 OutlinedTextField(
-                    value = state.displayName,
-                    onValueChange = viewModel::setDisplayName,
-                    label = { Text("Your name") },
-                    placeholder = { Text("e.g. Nash") },
+                    value = state.householdName,
+                    onValueChange = viewModel::setHouseholdName,
+                    label = { Text("Household name") },
+                    placeholder = { Text("e.g. Alangilan Room 4B") },
                     singleLine = true,
-                    shape = RoundedCornerShape(14.dp),
+                    shape = RoundedCornerShape(16.dp),
+                    colors = fieldColors,
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(
                         capitalization = KeyboardCapitalization.Words,
-                        imeAction = ImeAction.Next,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
+                            viewModel.createHousehold()
+                        },
                     ),
                 )
-
-                Spacer(Modifier.height(12.dp))
-
-                if (state.mode == OnboardingMode.CREATE) {
-                    OutlinedTextField(
-                        value = state.householdName,
-                        onValueChange = viewModel::setHouseholdName,
-                        label = { Text("Household name") },
-                        placeholder = { Text("e.g. Alangilan Room 4B") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Words,
-                            imeAction = ImeAction.Done,
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = {
-                                focusManager.clearFocus()
-                                viewModel.createHousehold()
-                            },
-                        ),
-                    )
-                } else {
-                    OutlinedTextField(
-                        value = state.joinCode,
-                        onValueChange = viewModel::setJoinCode,
-                        label = { Text("6-character join code") },
-                        placeholder = { Text("SORTME") },
-                        singleLine = true,
-                        shape = RoundedCornerShape(14.dp),
-                        modifier = Modifier.fillMaxWidth(),
-                        keyboardOptions = KeyboardOptions(
-                            capitalization = KeyboardCapitalization.Characters,
-                            imeAction = ImeAction.Done,
-                        ),
-                        keyboardActions = KeyboardActions(
-                            onDone = {
-                                focusManager.clearFocus()
-                                viewModel.joinHousehold()
-                            },
-                        ),
-                    )
-                }
-
-                val error = state.error
-                if (error != null) {
-                    Spacer(Modifier.height(12.dp))
-                    Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .background(
-                                MaterialTheme.colorScheme.error.copy(alpha = 0.09f),
-                                RoundedCornerShape(12.dp),
-                            )
-                            .padding(horizontal = 12.dp, vertical = 10.dp),
-                        verticalAlignment = Alignment.CenterVertically,
-                        horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    ) {
-                        Icon(
-                            Icons.Rounded.ErrorOutline,
-                            contentDescription = null,
-                            tint = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.size(18.dp),
-                        )
-                        Text(
-                            text = error,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = MaterialTheme.colorScheme.error,
-                            modifier = Modifier.weight(1f),
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(18.dp))
-
-                Button(
-                    onClick = {
-                        focusManager.clearFocus()
-                        if (state.mode == OnboardingMode.CREATE) {
-                            viewModel.createHousehold()
-                        } else {
+            } else {
+                OutlinedTextField(
+                    value = state.joinCode,
+                    onValueChange = viewModel::setJoinCode,
+                    label = { Text("6-character join code") },
+                    placeholder = { Text("SORTME") },
+                    singleLine = true,
+                    shape = RoundedCornerShape(16.dp),
+                    colors = fieldColors,
+                    modifier = Modifier.fillMaxWidth(),
+                    keyboardOptions = KeyboardOptions(
+                        capitalization = KeyboardCapitalization.Characters,
+                        imeAction = ImeAction.Done,
+                    ),
+                    keyboardActions = KeyboardActions(
+                        onDone = {
+                            focusManager.clearFocus()
                             viewModel.joinHousehold()
-                        }
-                    },
-                    enabled = !state.loading,
-                    shape = RoundedCornerShape(14.dp),
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(52.dp),
-                ) {
-                    if (state.loading) {
-                        CircularProgressIndicator(
-                            modifier = Modifier.size(20.dp),
-                            strokeWidth = 2.dp,
-                            color = MaterialTheme.colorScheme.onPrimary,
-                        )
-                    } else {
-                        Text(
-                            text = if (state.mode == OnboardingMode.CREATE) {
-                                "Create household"
-                            } else {
-                                "Join household"
-                            },
-                            style = MaterialTheme.typography.labelLarge,
-                        )
-                        Spacer(Modifier.width(6.dp))
-                        Icon(
-                            Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-                            contentDescription = null,
-                            modifier = Modifier.size(20.dp),
-                        )
-                    }
-                }
-
-                Spacer(Modifier.height(6.dp))
-
-                TextButton(
-                    onClick = {
-                        focusManager.clearFocus()
-                        viewModel.loadDemo()
-                    },
-                    enabled = !state.loading,
-                    modifier = Modifier.fillMaxWidth(),
-                ) {
-                    Icon(Icons.Rounded.Bolt, contentDescription = null, modifier = Modifier.size(18.dp))
-                    Spacer(Modifier.width(6.dp))
-                    Text("Explore the demo household")
-                }
-
-                Text(
-                    text = if (state.mode == OnboardingMode.CREATE) {
-                        "Create a household for your roommates, or explore the local demo below."
-                    } else {
-                        "Ask a housemate for the code shown on their Household tab."
-                    },
-                    style = MaterialTheme.typography.labelMedium,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    textAlign = TextAlign.Center,
-                    modifier = Modifier.fillMaxWidth(),
+                        },
+                    ),
                 )
             }
+
+            val error = state.error
+            if (error != null) {
+                Spacer(Modifier.height(12.dp))
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .background(tokens.danger.copy(alpha = 0.10f), RoundedCornerShape(14.dp))
+                        .padding(horizontal = 12.dp, vertical = 10.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                ) {
+                    Icon(
+                        Icons.Rounded.ErrorOutline,
+                        contentDescription = null,
+                        tint = tokens.danger,
+                        modifier = Modifier.size(18.dp),
+                    )
+                    Text(
+                        text = error,
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = tokens.danger,
+                        modifier = Modifier.weight(1f),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(18.dp))
+
+            Button(
+                onClick = {
+                    focusManager.clearFocus()
+                    if (state.mode == OnboardingMode.CREATE) {
+                        viewModel.createHousehold()
+                    } else {
+                        viewModel.joinHousehold()
+                    }
+                },
+                enabled = !state.loading,
+                shape = CircleShape,
+                colors = ButtonDefaults.buttonColors(
+                    containerColor = tokens.pillActiveBg,
+                    contentColor = tokens.pillActiveFg,
+                ),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .height(52.dp),
+            ) {
+                if (state.loading) {
+                    CircularProgressIndicator(
+                        modifier = Modifier.size(20.dp),
+                        strokeWidth = 2.dp,
+                        color = tokens.pillActiveFg,
+                    )
+                } else {
+                    Text(
+                        text = if (state.mode == OnboardingMode.CREATE) {
+                            "Create household"
+                        } else {
+                            "Join household"
+                        },
+                        style = MaterialTheme.typography.labelLarge,
+                    )
+                    Spacer(Modifier.width(6.dp))
+                    Icon(
+                        Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+                        contentDescription = null,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            }
+
+            Spacer(Modifier.height(6.dp))
+
+            TextButton(
+                onClick = {
+                    focusManager.clearFocus()
+                    viewModel.loadDemo()
+                },
+                enabled = !state.loading,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Icon(Icons.Rounded.Bolt, contentDescription = null, tint = tokens.ink, modifier = Modifier.size(18.dp))
+                Spacer(Modifier.width(6.dp))
+                Text("Explore the demo household", color = tokens.ink)
+            }
+
+            Text(
+                text = if (state.mode == OnboardingMode.CREATE) {
+                    "Create a household for your roommates, or explore the local demo."
+                } else {
+                    "Ask a housemate for the code shown on their Household tab."
+                },
+                style = MaterialTheme.typography.labelMedium,
+                color = tokens.inkMuted,
+                textAlign = TextAlign.Center,
+                modifier = Modifier.fillMaxWidth(),
+            )
         }
 
-        Spacer(Modifier.height(24.dp))
+        Spacer(Modifier.height(14.dp))
 
         Row(
             modifier = Modifier.fillMaxWidth(),
@@ -311,12 +321,12 @@ fun OnboardingScreen(viewModel: OnboardingViewModel) {
             FeatureChip("Chore rotation", Modifier.weight(1f))
         }
 
-        Spacer(Modifier.height(20.dp))
+        Spacer(Modifier.height(18.dp))
 
         Text(
-            text = "CS312 · Mobile Computing · Group 4",
-            style = MaterialTheme.typography.labelMedium,
-            color = MaterialTheme.colorScheme.onSurfaceVariant,
+            text = "CS312 · MOBILE COMPUTING · GROUP 4",
+            style = MonoMicroStyle,
+            color = tokens.inkMuted,
             modifier = Modifier.fillMaxWidth(),
             textAlign = TextAlign.Center,
         )
@@ -328,10 +338,11 @@ private fun ModeSwitcher(
     selected: OnboardingMode,
     onSelect: (OnboardingMode) -> Unit,
 ) {
+    val tokens = LocalEditorialTokens.current
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .background(MaterialTheme.colorScheme.surfaceVariant, RoundedCornerShape(16.dp))
+            .background(tokens.cardMuted, CircleShape)
             .padding(4.dp),
     ) {
         ModeTab(
@@ -354,15 +365,16 @@ private fun ModeSwitcher(
 @Composable
 private fun ModeTab(
     label: String,
-    icon: androidx.compose.ui.graphics.vector.ImageVector,
+    icon: ImageVector,
     selected: Boolean,
     onClick: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = LocalEditorialTokens.current
     Row(
         modifier = modifier
-            .clip(RoundedCornerShape(12.dp))
-            .background(if (selected) MaterialTheme.colorScheme.surface else Color.Transparent)
+            .clip(CircleShape)
+            .background(if (selected) tokens.pillActiveBg else Color.Transparent)
             .clickable(onClick = onClick)
             .padding(vertical = 10.dp),
         horizontalArrangement = Arrangement.Center,
@@ -371,37 +383,32 @@ private fun ModeTab(
         Icon(
             imageVector = icon,
             contentDescription = null,
-            tint = if (selected) {
-                MaterialTheme.colorScheme.primary
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
+            tint = if (selected) tokens.pillActiveFg else tokens.inkMuted,
             modifier = Modifier.size(18.dp),
         )
         Spacer(Modifier.width(6.dp))
         Text(
             text = label,
             style = MaterialTheme.typography.labelLarge,
-            color = if (selected) {
-                MaterialTheme.colorScheme.onSurface
-            } else {
-                MaterialTheme.colorScheme.onSurfaceVariant
-            },
+            color = if (selected) tokens.pillActiveFg else tokens.inkMuted,
         )
     }
 }
 
 @Composable
 private fun FeatureChip(text: String, modifier: Modifier = Modifier) {
+    val tokens = LocalEditorialTokens.current
     Surface(
         modifier = modifier,
         shape = CircleShape,
-        color = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.7f),
+        color = tokens.card,
+        border = BorderStroke(1.dp, tokens.hairline),
     ) {
         Text(
-            text = text,
-            style = MaterialTheme.typography.labelMedium,
+            text = text.uppercase(),
+            style = MonoMicroStyle,
             fontWeight = FontWeight.Medium,
+            color = tokens.inkMuted,
             textAlign = TextAlign.Center,
             modifier = Modifier.padding(horizontal = 12.dp, vertical = 10.dp),
         )
